@@ -35,12 +35,31 @@ pr_dd() {
 	# A 0% line at the start, so the rescue screen never shows the bar of the
 	# step before for the first tick. The file goes away at the end.
 	printf '%.0f %.0f %.0f %s\n' "$((_pd_off * 1048576))" "$((_pd_off * 1048576))" "$((_pd_len * 1048576))" "$_pd_name" > "${TSX_PROGRESS_FILE:-/run/tsx-progress}" 2>/dev/null || true
-	( _pd_t0=$(date +%s)
-	  while kill -0 $_pd_dp 2>/dev/null; do
+	_pr_report "$_pd_dp" 1 "$_pd_off" "$_pd_len" "$_pd_name" &
+	_pd_rp=$!
+	wait $_pd_dp; _pd_rc=$?
+	# Do not kill $_pd_rp. The reporter sees the exit of dd in its own kill -0
+	# check and ends itself. A stray signal to an already recycled PID must not
+	# happen here (see docs/recovery.md).
+	wait $_pd_rp 2>/dev/null
+	rm -f "${TSX_PROGRESS_FILE:-/run/tsx-progress}" 2>/dev/null
+	exec 7<&- 8<&-
+	return $_pd_rc
+}
+
+# _pr_report PID FD OFF_MIB LEN_MIB NAME: the progress reporter of pr_dd and
+# tsx_read_sha. It runs in the background as long as PID lives. About every
+# TSX_PR_DD_TICK seconds it prints one line to stderr and writes the position
+# of fd FD of PID to the rescue screen file. FD is 1 for the output of a write
+# and 0 for the input of a read.
+_pr_report() {
+	_pd_dp=$1; _pd_fd=$2; _pd_off=$3; _pd_len=$4; _pd_name=$5
+	_pd_t0=$(date +%s)
+	while kill -0 $_pd_dp 2>/dev/null; do
 		_pd_i=0
 		while [ $_pd_i -lt "${TSX_PR_DD_TICK:-15}" ] && kill -0 $_pd_dp 2>/dev/null; do sleep 1; _pd_i=$((_pd_i + 1)); done
 		kill -0 $_pd_dp 2>/dev/null || break
-		_pd_pos=$(sed -n 's/^pos:[[:space:]]*//p' "/proc/$_pd_dp/fdinfo/1" 2>/dev/null) || break
+		_pd_pos=$(sed -n 's/^pos:[[:space:]]*//p' "/proc/$_pd_dp/fdinfo/$_pd_fd" 2>/dev/null) || break
 		[ -n "$_pd_pos" ] || continue
 		_pd_now=$(date +%s); _pd_dt=$((_pd_now - _pd_t0)); [ $_pd_dt -lt 1 ] && _pd_dt=1
 		awk -v pos="$_pd_pos" -v off="$_pd_off" -v mib=1048576 -v len="$_pd_len" -v dt="$_pd_dt" -v name="$_pd_name" 'BEGIN{
@@ -54,27 +73,43 @@ pr_dd() {
 		}' >&2
 		# Numbers first, name last, because the name can contain spaces ("eMMC root").
 		printf '%.0f %.0f %.0f %s\n' "$_pd_pos" "$((_pd_off * 1048576))" "$((_pd_len * 1048576))" "$_pd_name" > "${TSX_PROGRESS_FILE:-/run/tsx-progress}" 2>/dev/null || true
-	  done
-	) &
-	_pd_rp=$!
-	wait $_pd_dp; _pd_rc=$?
-	# Do not kill $_pd_rp. The reporter sees the exit of dd in its own kill -0
-	# check and ends itself. A stray signal to an already recycled PID must not
-	# happen here (see docs/recovery.md).
-	wait $_pd_rp 2>/dev/null
-	rm -f "${TSX_PROGRESS_FILE:-/run/tsx-progress}" 2>/dev/null
-	exec 7<&- 8<&-
-	return $_pd_rc
+	done
+}
+
+# tsx_read_sha DEV MIB BYTES NAME: read MIB MiB from the start of DEV, hash the
+# first BYTES bytes and set TSX_READ_SHA to the sha256. It shows live progress
+# like pr_dd (a line every TSX_PR_DD_TICK seconds, and the bar of the rescue
+# screen in /run/tsx-progress), because a readback of 1 GiB takes more than a
+# minute. dd writes to a fifo so that its own pid is known to the reporter. If
+# mkfifo fails, the readback runs with no progress.
+tsx_read_sha() {
+	_rs_dev=$1; _rs_mib=$2; _rs_bytes=$3; _rs_name=$4
+	_rs_fifo=${TSX_RUN:-/run}/tsx-readback.fifo
+	rm -f "$_rs_fifo"
+	if ! mkfifo "$_rs_fifo" 2>/dev/null; then
+		TSX_READ_SHA=$(dd if="$_rs_dev" bs=1M count="$_rs_mib" 2>/dev/null | head -c "$_rs_bytes" | sha256sum | cut -d' ' -f1)
+		return 0
+	fi
+	dd bs=1M count="$_rs_mib" < "$_rs_dev" > "$_rs_fifo" 2>/dev/null &
+	_rs_dp=$!
+	printf '%.0f %.0f %.0f %s\n' 0 0 "$((_rs_mib * 1048576))" "$_rs_name" > "${TSX_PROGRESS_FILE:-/run/tsx-progress}" 2>/dev/null || true
+	_pr_report "$_rs_dp" 0 0 "$_rs_mib" "$_rs_name" >/dev/null &
+	_rs_rp=$!
+	TSX_READ_SHA=$(head -c "$_rs_bytes" < "$_rs_fifo" | sha256sum | cut -d' ' -f1)
+	wait $_rs_dp 2>/dev/null
+	wait $_rs_rp 2>/dev/null
+	rm -f "$_rs_fifo" "${TSX_PROGRESS_FILE:-/run/tsx-progress}" 2>/dev/null
+	return 0
 }
 
 # ------------------------------------------------- write and read back ------
 # tsx_write_verify DEV SRC BYTES SHA256 NAME [LABEL]: write an image to the start of
 # DEV with live progress (pr_dd), then read BYTES back from DEV and compare
-# the sha256. SRC is a file, or "-" for stdin. With "-", the host streams the
-# image over the ssh connection that it opened itself (docs/install.md
-# "Network requirements"), so the panel opens no connection to the host.
-# A stream that stops early (a lost connection) leaves a short write. The
-# readback finds it. Run the same install command again to write it again.
+# the sha256, also with live progress (tsx_read_sha). SRC is a file, or "-" for
+# stdin. The caller fills stdin: on the push path the host streams the image
+# over the ssh connection that it opened itself (docs/install.md "Network
+# requirements"), and on a staged install tsx-rescue-staged unpacks it from
+# RAM. A stream that stops early leaves a short write. The readback finds it.
 # The function prints one line for the host to compare:
 #   WRITE-RESULT name=NAME bytes=BYTES sha256=GOT ok=1|0
 # It returns 0 only if GOT is SHA256. NAME has no spaces. LABEL (default NAME)
@@ -89,7 +124,10 @@ tsx_write_verify() {
 	fi
 	sync
 	{ echo 3 > /proc/sys/vm/drop_caches; } 2>/dev/null
-	got=$(dd if="$dev" bs=1M count="$mib" 2>/dev/null | head -c "$bytes" | sha256sum | cut -d' ' -f1)
+	command -v tsx_wv_phase >/dev/null 2>&1 && tsx_wv_phase "verifying $label (readback)"
+	echo "  reading back $label to check the sha256 ($mib MiB)" >&2
+	tsx_read_sha "$dev" "$mib" "$bytes" "$label readback"
+	got=$TSX_READ_SHA
 	[ "$got" = "$want" ] && ok=1
 	echo "WRITE-RESULT name=$name bytes=$bytes sha256=$got ok=$ok"
 	[ "$ok" = 1 ]

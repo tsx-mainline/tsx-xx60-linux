@@ -66,7 +66,7 @@ out=$(run "tsx_ledstock_collect '$W/out1' '$EMPTY' '$W/out1'")
 	&& ok "OUTDIR = EARLIERDIR (as the rescue calls it): the file survives" || bad "same dir: $out"
 out=$(run "tsx_ledstock_collect '$W/out4' '$EMPTY'"); rc=$?
 [ $rc = 0 ] && [ "$(printf '%s\n' "$out" | tail -n 1)" = "LEDSTOCK-RESULT source=none ok=0" ] && [ ! -e "$W/out4" ] \
-	&& [ "$(printf '%s\n' "$out" | grep -c '^ledstock: no stock LED bar firmware image')" = 1 ] \
+	&& [ "$(printf '%s\n' "$out" | grep -c '^ledstock: the stock system of this panel has no LED bar firmware image')" = 1 ] \
 	&& ok "no image: one clear line, source=none, exit 0 (not an error)" || bad "none: rc $rc, $out"
 mkdir -p "$W/android-noprop/vendor/firmware"; mkupg "$W/android-noprop/vendor/firmware/statussign_1.0001.00009.upg" 55
 out=$(run "tsx_ledstock_collect '$W/out5' '$W/android-noprop'")

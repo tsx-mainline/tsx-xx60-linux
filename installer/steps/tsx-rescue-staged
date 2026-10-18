@@ -53,7 +53,8 @@
 #      (tsx-rescue-install tfa, psr, ledstock). The .puf files of the stage are
 #      the fallback.
 #   6. tsx-rescue-install check, then run --no-reboot with root.img.gz through
-#      gunzip on stdin. The readback checks the sha256 of boot and root.
+#      gunzip on stdin (--root-via stage, or stick for a USB stick: the
+#      messages of tsx-rescue-install name that source). The readback checks the sha256 of boot and root.
 #   7. Copy the log to /data/tsx/install-staged.log on the new tsxdata, so the
 #      host can compare the WRITE-RESULT lines after the boot. Reboot.
 #      From a stick: write p1:tsxstick.done, put the rescue image of the
@@ -232,7 +233,7 @@ NEEDK=$(( GZB / 1024 + BK + 65536 ))
 AVK=${TSX_MEMAVAIL_KIB:-$(awk '/^MemAvailable:/{print $2}' /proc/meminfo)}
 if [ "${AVK:-0}" -lt "$NEEDK" ]; then
 	mark STAGE STAGE.failed; unmount
-	fail "the RAM has ${AVK:-?} KiB available, the stage needs $NEEDK KiB. The host can push the images over ssh instead"
+	fail "the RAM has ${AVK:-?} KiB available, the stage needs $NEEDK KiB. Use a host to push the images over ssh instead (tsx-install-mainline --payload DIR --stage no)"
 fi
 
 # ---- 3. take the stage, copy it to RAM, check it, remove it from the card --------
@@ -293,7 +294,7 @@ auto|panel)
 	else
 		rm -rf "$B/tfa" "$B/tfa-panel"; say "tfa: no DSP files: the speakers run without the vendor tuning (later: installer/steps/tsx-deploy-tfa.sh)"
 	fi;;
-puf) say "tfa: the .puf files that the host put in the stage";;
+puf) say "tfa: the .puf files that were put in the stage when it was made";;
 *) rm -rf "$B/tfa" "$B/tfa-panel"; say "tfa: none (--tfa-source none)";;
 esac
 rm -rf "$B/tfa-puf"
@@ -304,7 +305,7 @@ auto|panel)
 		if [ "$PSR_SOURCE" = auto ] && [ -d "$B/psr-puf" ]; then rm -rf "$B/psr"; mv "$B/psr-puf" "$B/psr" && say "psr: the .puf file of the stage"
 		else say "psr: no PSR file: Bluetooth loads only its address"; fi
 	fi;;
-puf) say "psr: the .puf file that the host put in the stage";;
+puf) say "psr: the .puf file that was put in the stage when it was made";;
 *) rm -rf "$B/psr"; say "psr: none (--psr-source none)";;
 esac
 rm -rf "$B/psr-puf"
@@ -312,10 +313,11 @@ step ledstock "$B" || say "WARNING: tsx-rescue-install ledstock failed (the inst
 
 # ---- 6. check and run ----------------------------------------------------------------
 KEEP_ARG=; [ "$KEEP" = 1 ] && KEEP_ARG=--keep-data
-step check "$B" $KEEP_ARG --root-from - || fail "tsx-rescue-install check failed (see the log)"
-say "writing the eMMC from root.img.gz in RAM (gunzip on the panel)"
-gunzip -c "$TMP/tsx-root.img.gz" | sh "$INST" run "$B" --yes --no-reboot $KEEP_ARG --root-from - >> "$LOG" 2>&1 \
-	|| fail "tsx-rescue-install run failed (see the log). The rescue stays up. Run the install command on the host again: it pushes the images over ssh"
+VIA=stage; [ "$FROM" = stick ] && VIA=stick
+step check "$B" $KEEP_ARG --root-from - --root-via "$VIA" || fail "tsx-rescue-install check failed (see the log)"
+say "writing the eMMC from root.img.gz in RAM (unpacked on the panel, no network)"
+gunzip -c "$TMP/tsx-root.img.gz" | sh "$INST" run "$B" --yes --no-reboot $KEEP_ARG --root-from - --root-via "$VIA" >> "$LOG" 2>&1 \
+	|| fail "tsx-rescue-install run failed (see the log). The rescue stays up. A host that has the payload can push the images over ssh: run tsx-install-mainline --payload DIR --stage no"
 grep -q '^WRITE-RESULT name=root .* ok=1$' "$LOG" || fail "no good WRITE-RESULT line for root"
 rm -f "$TMP/tsx-root.img.gz"
 

@@ -110,6 +110,8 @@ jobs:
         run: installer/tests/test-ensure-root-net.sh
       - name: installer/tests/test-install-push.sh - the images go over the ssh connections of the host (fake rescue, pty root shell)
         run: installer/tests/test-install-push.sh
+      - name: installer/tests/test-install-messages.sh - the messages name the real source of the root image (push, stage, stick), the readback shows progress
+        run: installer/tests/test-install-messages.sh
       - name: installer/tests/test-install-stage.sh - stage on the panel first, the rescue installs it by itself (fake kiosk, fake tsx-rescue-install)
         run: installer/tests/test-install-stage.sh
       - name: installer/tests/test-install-netinstall.sh - the panel downloads a signed release (file:// release, throwaway key)

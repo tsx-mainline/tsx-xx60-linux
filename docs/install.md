@@ -44,7 +44,7 @@ The install runs these stages:
 | 1 | `installer/steps/tsx-ensure-root` | Makes sure the panel is stock Android and settled. Makes sure root over the Crestron sshd works (`installer/steps/rootsh`). |
 | 2 | `installer/steps/tsx-rescue-arm.sh` | Backs up the env and the first 2 MiB of the disk. Writes the rescue image to `p1:boot.img` (golden slot, after it backs up the Crestron golden image) and to `p1:tsxboot.img` (one-shot hook target). Installs the U-Boot env hook with `tsx_once=1`. Reboots the panel. |
 | 3 | `installer/lib/tsx-rescue.sh` | Finds the rescue on the network by the MAC of the panel, which the installer records before the reboot. Pushes the install bundle over ssh: the boot image of the chosen flavor and `--kiosk-url`. |
-| 4 | `installer/steps/tsx-rescue-install` | Runs inside the rescue. Writes eMMC `boot` (`p7`) and root (`p8`) with live progress. The host streams the root image over ssh into this step. Verifies each image by readback. Runs `resize2fs` so the root fills `p8`. Folds card partitions `p5` to `p8` into `p4` (`tsxdata`). Deploys the TFA9890, PSR and `KIOSK_URL` files into the new root. Writes the final env (`tsx-usb-recovery enable`, `p1:tsxboot.off`). Reboots. |
+| 4 | `installer/steps/tsx-rescue-install` | Runs inside the rescue. Writes eMMC `boot` (`p7`) and root (`p8`) with live progress. On the push path, the host streams the root image over ssh into this step. In a staged install or from a USB stick, the rescue unpacks it from RAM. Verifies each image by readback, also with live progress. Runs `resize2fs` so the root fills `p8`. Folds card partitions `p5` to `p8` into `p4` (`tsxdata`). Deploys the TFA9890, PSR and `KIOSK_URL` files into the new root. Writes the final env (`tsx-usb-recovery enable`, `p1:tsxboot.off`). Reboots. |
 | 5 | host driver | Waits for the SSH of the kiosk. With your key (or `MAINLINE_PASSWORD`) it checks that root is `/dev/mmcblk1p8` and prints a summary. Without login it waits for the OpenSSH banner on port 22 and prints which root login case applies. |
 
 Stage 2 never writes `p2` or the MBR of the card. The rescue does that after it verifies the eMMC writes. `tsx_once` is a true one-shot. U-Boot clears it before it loads `tsxboot.img`. One power cycle with no install progress therefore returns the panel to stock Android. See [boot.md](boot.md) "The `tsx_once` state machine".
@@ -420,14 +420,14 @@ The stage holds the install bundle (the boot image, the scripts of the rescue, `
 In the rescue, `installer/steps/tsx-rescue-staged` starts once at boot. It runs these steps:
 
 1. It looks for `tsx-stage/STAGE` on card `p5` (stock layout) or `p4` (folded card). With no stage, it does nothing.
-2. It checks that the RAM holds the stage plus 64 MiB. If not, it stops, and the installer pushes the images over ssh.
+2. It checks that the RAM holds the stage plus 64 MiB. If not, it stops. The installer then pushes the images over ssh, unless the run used `--fetch` (the host has no payload to push).
 3. It marks the stage as taken, copies it to RAM, checks the sha256 of every file and removes the stage from the card.
 4. On a reinstall, it copies the rescue to the golden slot (`p1:boot.img`).
 5. It gets the DSP, PSR and LED bar files from the panel. The `.puf` files in the stage are the fallback (see below).
-6. It runs `tsx-rescue-install check`, then `run` with the root image through `gunzip`. The readback checks the sha256 of boot and root.
+6. It runs `tsx-rescue-install check`, then `run` with the root image through `gunzip` (`--root-via stage`, or `stick` for a USB stick). The log names RAM as the source, not the host. The readback checks the sha256 of boot and root. It shows progress lines and the bar on the rescue screen.
 7. It copies its log to `/data/tsx/install-staged.log` on the new `tsxdata` and reboots into the kiosk.
 
-The installer follows the log of the rescue while it can reach the rescue, and it waits for the kiosk. After the boot it reads `/data/tsx/install-staged.log` and compares the sha256 values with the payload. If the staged run fails while the host reaches the rescue, the installer pushes the images over ssh instead.
+The installer follows the log of the rescue while it can reach the rescue, and it waits for the kiosk. After the boot it reads `/data/tsx/install-staged.log` and compares the sha256 values with the payload. If the staged run fails while the host reaches the rescue, the installer pushes the images over ssh instead. With `--fetch`, the host has no payload to push, so the install stops and the rescue stays up.
 
 The `.puf` files: the rescue looks on the panel first, as without a stage. The stage cannot download the `.puf` during the rescue. With `--tfa-source puf` or `--psr-source puf`, the installer downloads the files before the stage. With `auto`, the stage carries the files only if the host has them in its cache already (`rootfs/vendor-local/`). If the panel and the stage have no DSP files, install them later with `installer/steps/tsx-deploy-tfa.sh`.
 
@@ -648,7 +648,7 @@ Every driver script prints progress and does not run silently:
 | The rescue asks for a password, or the installer stops with `runs the rescue, and it takes none of the logins` | The rescue cannot read `/data` (first install). | Read the one-time password on the panel screen. Type it when the installer asks, or put it in `RESCUE_PASSWORD` of the install config file and run the same command again. A power cycle also returns the panel to the system before the rescue boot. |
 | `no stage on the panel, and this run has no terminal` | The stage was not possible, and from stock Android the push path needs the one-time password of the rescue screen. | Run the installer on a terminal, or fix the cause of the stage message. Nothing was armed. |
 | The run stops after the rescue is up | A network or host interruption. | Run the same command again. It resumes in the rescue. |
-| `eMMC root readback mismatch` | The root stream stopped early, for example after a lost connection. | Run the same command again. |
+| `eMMC root readback mismatch` | On the push path, the root stream stopped early, for example after a lost connection. In a staged install, `root.img.gz` in RAM is damaged or the eMMC write failed. | Run the same command again. After a staged install, read `/run/tsx-staged.log` in the rescue first. |
 | `rootsh --put: the root shell ... did not get ready` | The root shell on stock Android cannot set its tty to raw mode. | Make sure that `busybox stty` works in the root shell. Nothing was written. |
 | The root write is slower than 2.5 MiB/s | The round trip to the panel is long, and the 24 KiB ssh window of the rescue sets the speed. | None needed. Run the installer on a host closer to the panel to make it faster. |
 | The rescue never answers | The rescue did not boot or is not on the network. | Power cycle once. The panel boots the installed kiosk or stock Android. Run the command again. |

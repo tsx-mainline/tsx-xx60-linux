@@ -103,7 +103,7 @@ tsx_ledstock_collect() {
 	done
 	[ -n "$m" ] && [ ! -d "$root" ] && umount "$m" 2>/dev/null
 	rm -rf "$w"
-	echo "ledstock: no stock LED bar firmware image ($TSX_LEDSTOCK_GLOB) found in the stock system of this panel"
+	echo "ledstock: the stock system of this panel has no LED bar firmware image ($TSX_LEDSTOCK_GLOB). The install checks the copy on tsxdata next"
 	echo "LEDSTOCK-RESULT source=none ok=0"
 	return 0
 }

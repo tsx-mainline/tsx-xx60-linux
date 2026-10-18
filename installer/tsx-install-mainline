@@ -287,6 +287,10 @@ fi
 log "== tsx-install-mainline v2: PANEL=$PANEL PAYLOAD=$([ -n "$FETCH" ] && echo "(none: --fetch $FETCH)" || echo "$PAYLOAD") KERNEL=$KERNEL uart=$UART_OPT tfa-source=$TFA_SOURCE psr-source=$PSR_SOURCE stage=$STAGE_OPT dry-run=$DRYRUN"
 
 MPW=${TSX_MAINLINE_PW:-}
+# Where the root login of the install comes from, for the last lines: "given"
+# (prompts, --config, TSX_MAINLINE_PW), "kept" (the panel.conf of the panel
+# stays or is carried over) or "none" (--yes, and the panel has no panel.conf).
+ROOT_LOGIN_SRC=given
 # The rescue has no fixed password (docs/recovery.md "Rescue login"). It takes the
 # root password or key of the panel from /data. Our ssh key works for that. If you
 # gave the panel's password (MAINLINE_PASSWORD), the rescue takes it too.
@@ -580,6 +584,7 @@ elif [ "$YES" != 1 ]; then
 	[ -z "$REINSTALL_DEFAULTS" ] || rm -f "$REINSTALL_DEFAULTS"
 elif [ "$KIND" = mainline ] && [ "$KEEP_DATA" = 1 ]; then
 	log "== panel configuration: --yes with no --config on a reinstall: the panel's own /data/tsx/panel.conf stays in place on the kept tsxdata"
+	ROOT_LOGIN_SRC=kept
 	if [ "$ROOT_LOGIN_CHECK" = later ]; then
 		# read it only to check the root login. The file stays on the panel.
 		CHK=$(mktemp "$RESULTS.panel-conf.XXXXXX"); TMPFILES+=("$CHK")
@@ -592,12 +597,14 @@ elif [ "$KIND" = mainline ]; then
 	CONFIG=$(mktemp "$RESULTS.panel-conf.XXXXXX"); TMPFILES+=("$CONFIG")
 	if $MSSH 'cat /data/tsx/panel.conf 2>/dev/null' > "$CONFIG" 2>/dev/null && [ -s "$CONFIG" ]; then
 		log "== panel configuration: --yes with no --config on a reinstall: keeping the panel's own /data/tsx/panel.conf"
+		ROOT_LOGIN_SRC=kept
 	else
-		rm -f "$CONFIG"; CONFIG=
+		rm -f "$CONFIG"; CONFIG=; ROOT_LOGIN_SRC=none
 		log "== panel configuration: --yes with no --config, and the panel has no /data/tsx/panel.conf: no panel.conf will be written"
 	fi
 	if [ "$ROOT_LOGIN_CHECK" = later ]; then tsx_config_has_root_login "$CONFIG" || root_login_stop; fi
 else
+	ROOT_LOGIN_SRC=none
 	log "== panel configuration: --yes with no --config: skipping prompts, keeping only --kiosk-url (no panel.conf will be written)"
 fi
 # A reinstall with a --config file that has no root password keeps the password
@@ -607,6 +614,7 @@ if [ -n "$CONFIG" ] && [ "$KIND" = mainline ] && [ "$DRYRUN" != 1 ] \
 	keep=$($MSSH 'tsx-config get ROOT_PASSWORD_HASH' 2>/dev/null || true)
 	if [ -n "$keep" ] && TSX_CONF="$CONFIG" "$TSX_CONFIG_BIN" set ROOT_PASSWORD_HASH "$keep" >/dev/null 2>&1; then
 		log "== the panel keeps its current root password (the config file has none)"
+		ROOT_LOGIN_SRC=kept
 	fi
 	keep=
 fi
@@ -748,6 +756,12 @@ new_kiosk() {
 	id=$($MSSH 'cat /proc/sys/kernel/random/boot_id' </dev/null 2>/dev/null) || return 0
 	[ "$id" != "$OLD_BOOT_ID" ]
 }
+# push_next: what the host does after a staged install that did not run. With
+# --fetch the host has no payload, so it cannot push the images.
+push_next() {
+	if [ -n "$FETCH" ]; then echo "This host has no payload to push (--fetch), so the install stops here"
+	else echo "This host pushes the images over ssh instead"; fi
+}
 staged_wait() {
 	local t0 el hb=0 line=1 rc res cand limit=${TSX_STAGE_WAIT_S:-2400}
 	STAGED_OUT=
@@ -780,9 +794,9 @@ staged_wait() {
 				case "$rc" in
 				0)	[ "$STAGED_DONE" = 1 ] || log "  the staged install is done in the rescue. The panel reboots into the kiosk"
 					STAGED_DONE=1;;
-				1)	log "  the staged install FAILED in the rescue (see above). The rescue is up: this host pushes the images over ssh instead"
+				1)	log "  the staged install FAILED in the rescue (see above). The rescue is up. $(push_next)"
 					STAGED=0; return 0;;
-				3)	log "  the rescue has no stage to run (see above): this host pushes the images over ssh instead"
+				3)	log "  the rescue has no stage to run (see above). $(push_next)"
 					STAGED=0; return 0;;
 				2)	;;
 				*)	log "  lost the connection to the rescue (ssh exit $rc). The install goes on in the panel by itself";;
@@ -981,7 +995,12 @@ log "  ok: root=/dev/mmcblk1p8, kiosk running=$KIOSK_UP"
 # the profile of the installed image: /etc/tsx/profile (a missing file means ha)
 PROFILE=$($MSSH 'cat /etc/tsx/profile 2>/dev/null || echo ha' 2>/dev/null | head -n 1 | tr -cd 'a-z0-9') || PROFILE=
 [ -n "$PROFILE" ] || PROFILE=unknown
-log "== DONE. $PANEL now runs mainline, profile $PROFILE, on the eMMC ($KERNEL kernel). ssh root@$PANEL (the root password that you gave, or your SSH key)."
+case "$ROOT_LOGIN_SRC" in
+kept) LOGIN_TXT="the root password or SSH key in the panel.conf of the panel";;
+none) LOGIN_TXT="the root login that the panel has";;
+*) LOGIN_TXT="the root password or SSH key that you gave";;
+esac
+log "== DONE. $PANEL now runs mainline, profile $PROFILE, on the eMMC ($KERNEL kernel). ssh root@$PANEL ($LOGIN_TXT)."
 # a newly generated ESPHome API key (installer/lib/tsx-config-prompt.sh), once
 if [ "$(type -t tsx_config_print_api_key)" = function ]; then tsx_config_print_api_key "$PANEL"; fi
-if [ "$(type -t tsx_config_print_root_login)" = function ]; then tsx_config_print_root_login "$CONFIG"; fi
+if [ "$(type -t tsx_config_print_root_login)" = function ]; then tsx_config_print_root_login "$CONFIG" "$ROOT_LOGIN_SRC"; fi

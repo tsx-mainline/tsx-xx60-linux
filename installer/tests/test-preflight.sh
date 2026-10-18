@@ -219,7 +219,7 @@ factory/crestron-fs.sh ../rootfs/vendor-fetch.sh ../tools/bench/uc.sh""".split()
 # Files with host functions and panel code in one file. PANEL_ONLY says which
 # of their commands run on the panel (in the rescue or on Android).
 MIXED = {
-    "lib/tsx-rescue.sh": "blkid dd df e2fsck losetup mkfs.ext4 mount od readlink sync umount fw_printenv",
+    "lib/tsx-rescue.sh": "blkid dd df e2fsck losetup mkfifo mkfs.ext4 mount od readlink sync umount fw_printenv",
     "lib/tsx-tfa.sh": "awk cp cpio cut dd gzip head ls mkdir mount mv od ps rm sed sha256sum tr umount wc",
     "lib/tsx-psr.sh": "cat cp cut grep head mkdir mount mv rm sed sha256sum tr umount wc",
 }

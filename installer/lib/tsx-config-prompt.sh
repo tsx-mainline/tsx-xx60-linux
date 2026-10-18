@@ -282,18 +282,21 @@ tsx_config_prompt() {
 	TSX_CONF="$OUTFILE" "$TSX_CONFIG_BIN" show >&2
 }
 
-# tsx_config_print_root_login CONFIG: tell which root login case applies to the
-# panel.conf that the install carries. It prints to stderr only.
+# tsx_config_print_root_login CONFIG [SRC]: tell which root login case applies
+# to the panel.conf that the install carries. It prints to stderr only. SRC is
+# "kept" when CONFIG is the panel.conf of the panel itself (carried over), so
+# the user did not give the login in this run.
 tsx_config_print_root_login() {
 	[ -n "${1:-}" ] && [ -f "$1" ] || return 0
-	local hash key
+	local hash key src=${2:-given} who="that you gave"
+	[ "$src" != kept ] || who="in the panel.conf of the panel"
 	hash=$(TSX_CONF="$1" "$TSX_CONFIG_BIN" get ROOT_PASSWORD_HASH 2>/dev/null || true)
 	key=$(TSX_CONF="$1" "$TSX_CONFIG_BIN" get SSH_AUTHORIZED_KEY 2>/dev/null || true)
 	if [ -n "$hash" ]; then
-		echo "== Root login: the password that you gave is set at the first boot of the panel." >&2
-		[ -z "$key" ] || echo "   ssh also accepts the SSH key that you gave." >&2
+		echo "== Root login: the password $who is set at the first boot of the panel." >&2
+		[ -z "$key" ] || echo "   ssh also accepts the SSH key $who." >&2
 	elif [ -n "$key" ]; then
-		echo "== Root login: no root password was set. ssh accepts the SSH key that you gave." >&2
+		echo "== Root login: no root password was set. ssh accepts the SSH key $who." >&2
 		echo "   The login on the panel screen and the serial port stays off. Log in over ssh and run passwd to open it." >&2
 	else
 		echo "== Root login: this install has no root password and no SSH key." >&2

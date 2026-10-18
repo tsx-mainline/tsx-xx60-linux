@@ -75,7 +75,7 @@ case \$cmd in
 tfa) echo "TFA-RESULT source=root count=3"; mkdir -p "\$b/tfa-panel/v";;
 psr|ledstock) ;;
 check) case "\$*" in *"--root-from -"*) echo "check OK";; *) exit 1;; esac;;
-run) cat > "$W/p8"; g=\$(sha256sum < "$W/p8" | cut -d' ' -f1)
+run) echo "run args: \$*"; cat > "$W/p8"; g=\$(sha256sum < "$W/p8" | cut -d' ' -f1)
 	echo "WRITE-RESULT name=boot bytes=1 sha256=$BOOT_SHA ok=1"; echo "WRITE-RESULT name=root bytes=1 sha256=\$g ok=1";;
 esac
 EOF
@@ -87,6 +87,8 @@ rr() { rm -rf "$W/run" "$W/tmp"; mkdir -p "$W/run" "$W/tmp"
 		TSX_PROGRESS_FILE=$W/run/prog TSX_DISK_LAYOUT=${LAYOUT:-card} busybox sh "$HERE/steps/tsx-rescue-staged" auto; }
 rr "$S"; rc=$?
 [ $rc = 0 ] && [ "$(cat "$W/run/tsx-staged.state")" = done ] && cmp -s "$P/lts/root.img" "$W/p8" && ok "the stick stage installs (the root image through gunzip)" || bad "stick run: rc $rc $(cat "$W/run/tsx-staged.log")"
+grep -q 'run args: .*--root-from - --root-via stick$' "$W/run/tsx-staged.log" && ok "run gets --root-via stick (the messages name the USB stick, not the host)" || bad "no --root-via stick: $(grep 'run args' "$W/run/tsx-staged.log")"
+grep -qE 'from the host|ssh connection|streams' "$W/run/tsx-staged.log" && bad "the stick log names the host" || ok "the stick log has no \"from the host\", \"ssh connection\" or \"streams\""
 [ "$BEFORE" = "$(cd "$S" && find . -type f -exec sha256sum {} + | sort)" ] && ok "the stick did not change (no file renamed, removed or written)" || bad "the stick changed"
 cmp -s "$W/p1/boot.img" "$S/tsx-rescue.img" && cmp -s "$W/p1/tsxboot.img" "$S/tsx-rescue.img" && ok "p1: boot.img and tsxboot.img are the rescue of the stick" || bad "p1 slots"
 [ "$(cat "$W/p1/tsxstick.done")" = "$(sha256sum < "$S/tsx-stage/STAGE" | cut -d' ' -f1)" ] && ok "p1:tsxstick.done names this stage" || bad "tsxstick.done"

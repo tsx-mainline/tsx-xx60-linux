@@ -129,6 +129,8 @@ cmp -s "$P/root.img" "$W/p8" && ok "\"run\" got the root image through gunzip on
 [ ! -e "$S" ] && ok "the stage is gone from the card (it runs once)" || bad "the stage is still there"
 [ -f "$W/tmp/b/manifest" ] && [ ! -e "$W/tmp/tsx-root.img.gz" ] && ok "the bundle is in RAM (/tmp/b), root.img.gz is freed after the run" || bad "RAM files"
 grep -q 'run args: .*--yes --no-reboot --keep-data --root-from -' "$W/run/tsx-staged.log" && ok "run --yes --no-reboot --keep-data --root-from - (keep_data=1)" || bad "run args: $(grep 'run args' "$W/run/tsx-staged.log")"
+grep -q 'run args: .*--root-from - --root-via stage$' "$W/run/tsx-staged.log" && ok "run gets --root-via stage (the messages name RAM, not the host)" || bad "no --root-via stage: $(grep 'run args' "$W/run/tsx-staged.log")"
+grep -qE 'from the host|ssh connection|streams' "$W/run/tsx-staged.log" && bad "the staged log names the host: $(grep -E 'from the host|ssh connection|streams' "$W/run/tsx-staged.log")" || ok "the staged log has no \"from the host\", \"ssh connection\" or \"streams\""
 grep -q 'check OK (nothing written) --keep-data --root-from -' "$W/run/tsx-staged.log" && ok "check --keep-data --root-from - (no root.img in the bundle)" || bad "check args: $(grep -i check "$W/run/tsx-staged.log")"
 grep -q 'tfa: the panel set (3 of 3' "$W/run/tsx-staged.log" && [ -f "$W/tmp/b/tfa/v0/stereo.cnt" ] && [ ! -e "$W/tmp/b/tfa-puf" ] \
 	&& ok "tfa: a full panel set wins over the .puf files" || bad "tfa choice: $(grep 'tfa:' "$W/run/tsx-staged.log")"

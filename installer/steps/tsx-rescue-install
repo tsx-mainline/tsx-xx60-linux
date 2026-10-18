@@ -8,23 +8,29 @@
 # docs/boot.md "The v2 env state machine"). It never touches U-Boot itself. It
 # writes only the env at 1 MiB.
 #
-#   tsx-rescue-install check BUNDLE_DIR [--keep-data] [--root-from -|FILE]
+#   tsx-rescue-install check BUNDLE_DIR [--keep-data] [--root-from -|FILE] [--root-via push|stage|stick]
 #   tsx-rescue-install tfa   BUNDLE_DIR
 #   tsx-rescue-install psr   BUNDLE_DIR
 #   tsx-rescue-install ledstock BUNDLE_DIR
 #   tsx-rescue-install run   BUNDLE_DIR [--yes] [--keep-data] [--root-from -|FILE]
-#                            [--no-reboot]
+#                            [--root-via push|stage|stick] [--no-reboot]
 #
 # --no-reboot: "run" does not reboot at the end. installer/steps/tsx-rescue-staged
 # uses it: it copies its log onto the new tsxdata first, then it reboots.
 #
 # --root-from (default BUNDLE_DIR/root.img): where the root image comes from.
-# "-" is stdin: the host streams root.img over the ssh connection that it
-# opened itself (installer/tsx-install-mainline), so the panel needs no
-# connection to the host (docs/install.md "Network requirements"). "-" needs
-# --yes, because stdin is the image. A FILE is an image on the panel itself,
-# for example one that the host copied there before the rescue boot. The
-# readback check verifies the root on p8 in every case.
+# "-" is stdin. "-" needs --yes, because stdin is the image. A FILE is an
+# image on the panel itself. The readback check verifies the root on p8 in
+# every case.
+# --root-via (only with "--root-from -") says who fills stdin. Without it, the
+# script reads the state of tsx-rescue-staged: running means stage, else push.
+# The messages use it, so they name the real source:
+#   push   the host streams root.img over the ssh connection that it opened
+#          itself (installer/tsx-install-mainline), so the panel needs no
+#          connection to the host (docs/install.md "Network requirements")
+#   stage  tsx-rescue-staged unpacks root.img.gz from RAM (a stage from the
+#          host, from the download of the panel, or from p4 or p5 of the card)
+#   stick  the same, and the stage came from a USB stick
 #
 # tfa (read-only, before run): look for the TFA9890 DSP files on the panel
 # itself. First the current mainline root on eMMC p8 (a reinstall), then the
@@ -109,12 +115,19 @@ STATUS=${TSX_STATUS:-/run/tsx-install-state}
 set_state() { printf '%s\n' "$1" > "$STATUS" 2>/dev/null || true; }
 die() { set_state "failed: $*"; say "ERROR: $*"; exit 1; }
 CMD=${1:-}; B=${2:-}; [ $# -ge 2 ] && shift 2 || { sed -n '2,/^set -eu$/p' "$0" | sed '$d'; exit 2; }
-YES=0 KEEP_DATA=0 ROOT_FROM= REBOOT=1
+YES=0 KEEP_DATA=0 ROOT_FROM= ROOT_VIA= REBOOT=1
 while [ $# -gt 0 ]; do case "$1" in
 	--yes) YES=1;; --keep-data) KEEP_DATA=1;; --no-reboot) REBOOT=0;;
 	--root-from) [ $# -ge 2 ] || die "--root-from needs - or a FILE"; ROOT_FROM=$2; shift;;
+	--root-via) [ $# -ge 2 ] || die "--root-via needs push, stage or stick"; ROOT_VIA=$2; shift
+		case "$ROOT_VIA" in push|stage|stick) ;; *) die "--root-via needs push, stage or stick, not $ROOT_VIA";; esac;;
 	*) die "unknown option $1";;
 esac; shift; done
+# No --root-via (a runner of an older rescue image): a staged run is "running"
+# in the state file of tsx-rescue-staged, anything else is the push path.
+if [ -z "$ROOT_VIA" ]; then
+	case "$(cat "$RUN/tsx-staged.state" 2>/dev/null)" in running) ROOT_VIA=stage;; *) ROOT_VIA=push;; esac
+fi
 case "$CMD" in check|run|tfa|psr|ledstock) ;; *) sed -n '2,/^set -eu$/p' "$0" | sed '$d'; exit 2;; esac
 # With --root-from -, stdin is the root image. Keep it on fd 6 for the root
 # write and give every other command /dev/null, so no command eats image bytes.
@@ -130,6 +143,10 @@ fi
 [ -f "$B/manifest" ] && grep -q '^format=tsx-rescue-install-1$' "$B/manifest" || die "$B is not a v2 install bundle (no manifest)"
 . "$B/tsx-rescue.sh"
 . /usr/share/tsx/tsx-lib.sh   # tsx_find_disk, TSX_MBR_P4_TYPE_OFFSET, TSX_ENV_OFFSET/SIZE (already on the rescue image)
+
+# tsx_write_verify (tsx-rescue.sh) calls this when it starts the readback, so
+# the status screen does not keep saying "writing" during the readback.
+tsx_wv_phase() { set_state "$1"; }
 
 # The rescue screen (tsx-rescue-status) shows the state and the pr_dd progress
 # of the tool named here, while its pid lives. A "check" writes nothing to disks.
@@ -149,7 +166,7 @@ ROOT_MINPART=$(conf root_partition_min_bytes)
 [ -f "$B/boot.img" ] || die "$B missing boot.img"
 [ -n "$ROOT_FROM" ] || ROOT_FROM=$B/root.img
 if [ "$ROOT_FROM" != - ] && { [ "$CMD" = check ] || [ "$CMD" = run ]; }; then
-	[ -f "$ROOT_FROM" ] || die "no root image at $ROOT_FROM (the host driver streams it: --root-from -)"
+	[ -f "$ROOT_FROM" ] || die "no root image at $ROOT_FROM (give a root image file, or --root-from - with the image on stdin)"
 	[ "$(stat -c %s "$ROOT_FROM")" = "$ROOT_BYTES" ] || die "$ROOT_FROM is $(stat -c %s "$ROOT_FROM") bytes, the manifest says root_bytes=$ROOT_BYTES"
 fi
 
@@ -229,14 +246,27 @@ tsx_find_disk || die "no card with the Crestron/card-stage partition layout foun
 CWHOLE=$WHOLE CP1=$P1 CP4=$P4
 
 say "eMMC $EDEV: boot $EBOOT ($ROOT_BYTES bytes wanted on root), card $CWHOLE ($TSX_DISK_LAYOUT layout)"
+# The check step verifies the files. The run step, a moment later, does not
+# read them again if they did not change: a marker in $RUN holds the hashes and
+# the size and time of the files. The root image file (--root-from FILE) takes
+# about a minute to read, so the second read is worth the marker.
+SUMKEY="$ROOT_SHA $BOOT_SHA $(stat -c '%s %Y' "$B/boot.img" 2>/dev/null)"
+[ "$ROOT_FROM" = - ] || SUMKEY="$SUMKEY $(stat -c '%s %Y' "$ROOT_FROM" 2>/dev/null)"
+if [ "$CMD" = run ] && [ "$(cat "$RUN/tsx-bundle-checked" 2>/dev/null)" = "$SUMKEY" ]; then
+	say "the check step verified the bundle (flavor: ${FLAVOR:-unknown}) a moment ago and the files did not change: not read again"
+else
 if [ "$ROOT_FROM" != - ]; then
 	say "checking the bundle (sha256 of $ROOT_FROM and boot.img). This can take a minute"
 	[ "$(sha256sum < "$ROOT_FROM" | cut -d' ' -f1)" = "$ROOT_SHA" ] || die "$ROOT_FROM sha256 mismatch (corrupt copy?)"
+elif [ "$ROOT_VIA" = push ]; then
+	say "checking the bundle (boot.img sha256). The run step receives root.img from the host over this ssh connection, and the readback verifies it after the write"
 else
-	say "checking the bundle (boot.img sha256). The host streams root.img over this ssh connection in the run step, and the readback verifies it after the write"
+	say "checking the bundle (boot.img sha256). The run step unpacks root.img.gz from RAM, and the readback verifies the root after the write"
 fi
 [ "$(sha256sum < "$B/boot.img" | cut -d' ' -f1)" = "$BOOT_SHA" ] || die "boot.img sha256 mismatch (corrupt transfer?)"
 say "bundle OK (flavor: ${FLAVOR:-unknown})"
+fi
+[ "$CMD" != check ] || { echo "$SUMKEY" > "$RUN/tsx-bundle-checked" 2>/dev/null || true; }
 
 if [ "$CMD" = check ]; then
 	if [ "$KEEP_DATA" = 1 ] && [ "$TSX_DISK_LAYOUT" = card ]; then
@@ -293,12 +323,19 @@ say "discarding $EROOT, then writing root.img ($ROOT_MIB MiB). p8 itself is $((G
 # blkdiscard is the fallback for a build whose blkdiscard has no -f.
 blkdiscard -f "$EROOT" 2>/dev/null || blkdiscard "$EROOT" 2>&1 || say "blkdiscard $EROOT failed (continuing)"
 if [ "$ROOT_FROM" = - ]; then
-	# The host streams the image on stdin (fd 6, see the top). The writes are
-	# sequential and take whatever the pipe delivers. This is correct without
+	# The image comes on stdin (fd 6, see the top). The writes are sequential
+	# and take whatever the pipe delivers. This is correct without
 	# iflag=fullblock. The readback catches a short stream.
-	say "receiving root.img from the host over this ssh connection"
+	case "$ROOT_VIA" in
+	push) say "receiving root.img from the host over this ssh connection"
+		SHORT="If the stream from the host stopped early (a lost connection), run the same install command again";;
+	stick) say "writing root.img from root.img.gz in RAM (unpacked on the panel, the stage came from the USB stick)"
+		SHORT="The root.img.gz in RAM may be damaged, or the write failed. The rescue stays up: read the log, then start the install again";;
+	*) say "writing root.img from root.img.gz in RAM (unpacked on the panel)"
+		SHORT="The root.img.gz in RAM may be damaged, or the write failed. The rescue stays up: read the log, then start the install again";;
+	esac
 	tsx_write_verify "$EROOT" - "$ROOT_BYTES" "$ROOT_SHA" root "eMMC root" <&6 \
-		|| die "eMMC root readback mismatch (want sha256 $ROOT_SHA). If the stream from the host stopped early (a lost connection), run the same install command again"
+		|| die "eMMC root readback mismatch (want sha256 $ROOT_SHA). $SHORT"
 	exec 6<&-
 else
 	tsx_write_verify "$EROOT" "$ROOT_FROM" "$ROOT_BYTES" "$ROOT_SHA" root "eMMC root" || die "eMMC root write or readback failed (want sha256 $ROOT_SHA)"
