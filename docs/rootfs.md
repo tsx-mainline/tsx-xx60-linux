@@ -23,6 +23,16 @@ tree and compiles nothing.
    of another architecture, the container runs under `qemu-user`. An arm64 host with 32-bit
    support runs it natively.
 
+   CI runs these containers on `ubuntu-24.04-arm`. Most hosts of this runner run armv7
+   natively. Some hosts (Neoverse-V3) have no AArch32 and fail with `exec format error`. The
+   jobs `rootfs.yml` and the jobs `rescue` and `rootfs` of `release.yml` start with the step
+   `armv7 host check` (`ci/armv7-runner.sh`). It logs the CPU, runs one armv7 container and
+   fails within seconds on such a host. The workflow `armv7-retry.yml` then re-runs the failed
+   jobs, up to 4 times, but only when every failed job failed at that step
+   (`ci/armv7-retry.sh`, test: `rootfs/tests/test-armv7-retry.sh`). CI uses no emulation. A
+   `workflow_run` workflow works only from the default branch, so `armv7-retry.yml` has no
+   effect before it is on `main`.
+
    ```sh
    TSX_APK_LOCAL=<tree> PROFILE=console ./build-rootfs.sh all
    TSX_APK_LOCAL=<tree> PROFILE=console BUILD_HOST=... BUILD_DIR=... tools/build/remote-build.sh rootfs

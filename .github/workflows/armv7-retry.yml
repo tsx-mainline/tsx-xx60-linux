@@ -1,0 +1,36 @@
+# Re-run a run that failed only because the runner host cannot run armv7.
+# Some arm64 runner hosts (Neoverse-V3) have no AArch32. The step
+# "armv7 host check" of a job fails there within seconds. This workflow
+# re-runs the failed jobs when every failed job failed at that step, at most
+# 4 times. A job that failed for another reason is not re-run.
+# A workflow_run workflow runs only from the default branch. So it has no
+# effect before it is on main.
+name: armv7-retry
+on:
+  workflow_run:
+    workflows: [rootfs, release]
+    types: [completed]
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 5
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: re-run the jobs that stopped at the armv7 host check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          set -eu
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs" --paginate --jq '.jobs[]' | jq -s '{jobs: .}' > "$RUNNER_TEMP/jobs.json"
+          decision=$(sh ci/armv7-retry.sh "$RUNNER_TEMP/jobs.json" "$ATTEMPT")
+          echo "run $RUN_ID attempt $ATTEMPT: $decision"
+          if [ "$decision" = rerun ]; then
+            gh run rerun "$RUN_ID" --failed
+          fi

@@ -33,7 +33,9 @@ on:
 # on the hosted arm64 runner ubuntu-24.04-arm. This runner runs armv7 (32-bit
 # ARM) containers natively. A job that uses docker --platform linux/arm/v7
 # needs no qemu-user binfmt (docker/setup-qemu-action) there, and it runs at
-# native speed. The kernel build is a cross compile. The Debian cross compiler
+# native speed. A host without AArch32 fails the step "armv7 host check" of
+# the jobs rescue and rootfs. Then armv7-retry.yml re-runs the job.
+# The kernel build is a cross compile. The Debian cross compiler
 # of ci/Dockerfile.mainline is available for arm64 hosts, so it runs there too.
 # The payload, kbundle, bundle and publish jobs only pack files. They compile
 # nothing and run no ARM code, so they stay on ubuntu-latest. The payload job
@@ -110,6 +112,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.tag || github.ref }}
+      - name: armv7 host check
+        if: hashFiles('ci/armv7-runner.sh') != ''
+        run: sh ci/armv7-runner.sh
 
       # The stage 2 initramfs takes the packages of rootfs/initramfs/packages.pin
       # from the published apk tree of this project.
@@ -163,6 +168,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.tag || github.ref }}
+      - name: armv7 host check
+        if: hashFiles('ci/armv7-runner.sh') != ''
+        run: sh ci/armv7-runner.sh
 
       # The image comes from packages. The published apk tree of this project
       # (https://tsx-aports.unexceptional.net) holds them. The cache keeps the
