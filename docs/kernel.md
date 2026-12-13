@@ -20,9 +20,9 @@ The parent of the fork is `torvalds/linux`. The fork is `github.com/tsx-mainline
 | Branch | `tsx-xx60-lts` | `tsx-xx60-stable` |
 | Upstream track | `v6.18.y` | `v7.2.y` |
 | Pin file | `kernel/KERNEL_REV.lts` | `kernel/KERNEL_REV.stable` |
-| Pinned commit | `58619999fb5f` | `eddf71e798ef` |
-| Base | `v6.18.54` plus 56 `xdarklight` commits plus the commits that this port adds | `v7.2.8` plus 54 `xdarklight` commits plus the commits that this port adds (`git describe`: `v7.2.8-119-geddf71e798ef`) |
-| `kernelrelease` | `6.18.54-00121-g58619999fb5f` | `7.2.8-00119-geddf71e798ef` |
+| Pinned commit | `6dc1d53d9d10` | `6f6558ca4bb6` |
+| Base | `v6.18.54` plus 56 `xdarklight` commits plus the commits that this port adds | `v7.2.8` plus 54 `xdarklight` commits plus the commits that this port adds (`git describe`: `v7.2.8-122-g6f6558ca4bb6`) |
+| `kernelrelease` | `6.18.54-00124-g6dc1d53d9d10` | `7.2.8-00122-g6f6558ca4bb6` |
 | Use | The long-term support kernel. `tsx-install-mainline` installs it by default | The newest stable kernel, on a newer upstream base |
 | Package | `tsx-xx60-kernel-lts` | `tsx-xx60-kernel-stable` |
 

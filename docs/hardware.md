@@ -192,6 +192,8 @@ Both panel sizes use three GPIOs, chained with delays:
 
 Power-off is the reverse, with gaps of 20, 120 and 10 ms. The DTS uses three chained `regulator-fixed` nodes. These nodes cannot describe the exact power-off gaps, because `panel-lvds` has no delay properties for each panel. The names of the supply rails behind GPIODV_22 and GPIODV_23 are not known.
 
+The panel shows a short white flash each time its power comes back. So a blank does not power the panel off. When the compositor turns the output off, the LVDS encoder keeps the panel supply, ENCL and the LVDS lanes on and sends black frames. The next output on only turns the layers on again. The stock firmware does the same: its standby turns off only the backlight. The panel powers off at a shutdown, a suspend and a driver unbind. A blank screen therefore uses about 1 W more than a panel with its power off.
+
 ### Backlight
 
 | Item | Value |
@@ -201,6 +203,7 @@ Power-off is the reverse, with gaps of 20, 120 and 10 ms. The DTS uses three cha
 | Enable | GPIODV_28 |
 | Mode and OVP | SYNC mode, 35.5 V OVP (the mainline default matches the vendor value) |
 | Brightness limit | Step 23 of 31. Userspace must keep this limit, because the vendor tuning assumes it |
+| Brightness 0 | The driver shuts the chip down (EN bit of register 0 off). Dimming step 0 is the lowest LED current, not zero current |
 
 PWM_C (GPIODV_29, 366 Hz) drives the keypad LEDs, not the LCD backlight. There is no `pwm-backlight` node.
 
