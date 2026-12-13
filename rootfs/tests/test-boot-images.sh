@@ -1,9 +1,10 @@
 #!/bin/bash
-# Host test for rootfs/check-boot-images.py, rootfs/initramfs-stamp.sh and
-# rootfs/initramfs-stamp-history.sh. No kernel build, no container: fake boot
-# images (an Android boot image v0 with a kernel that holds a gzip stream with a
-# "Linux version" line, and a gzip cpio ramdisk) in a fake rootfs tree, and a
-# temporary git repository for the stamp history (needs git).
+# Host test for rootfs/check-boot-images.py, rootfs/initramfs-stamp.sh,
+# rootfs/initramfs-stamp-history.sh and rootfs/kernel-pin-history.sh. No
+# kernel build, no container: fake boot images (an Android boot image v0 with a
+# kernel that holds a gzip stream with a "Linux version" line, and a gzip cpio
+# ramdisk) in a fake rootfs tree, and temporary git repositories for the stamp
+# and pin histories (needs git).
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 CHECK=$HERE/check-boot-images.py
@@ -217,6 +218,64 @@ grep -q 'fetch-depth: 0' "$WF/rootfs.yml" && ok "rootfs.yml checks out the full 
 grep -q 'TSX_STAMP_OLDER_OK' "$WF/release.yml" && bad "release.yml accepts an older stamp" || ok "release.yml does not accept an older stamp"
 grep -q 'check-boot-images.py --image ${{ matrix.flavor }} rootfs/out/tsxboot.img' "$WF/release.yml" && ok "release.yml checks the boot image it builds" || bad "release.yml does not check its boot image"
 grep -q 'initramfs-stamp-history.sh' "$HERE/build-rootfs.sh" && grep -q -- '-e TSX_STAMP_OLDER=' "$HERE/build-rootfs.sh" && ok "build-rootfs.sh passes the history to the check" || bad "build-rootfs.sh does not pass TSX_STAMP_OLDER"
+
+OLDPIN=1b62d4cc48bc5c6ad2b1ad0f1b5e1d4d3a2b1c0d
+OLDREL=6.18.54-00119-g${OLDPIN:0:12}
+echo "== 18. an older kernel pin of this history (TSX_PIN_OLDER) gives a warning"
+printf '# lts\n%s\n' "$LTS_REV" > "$W/pins/KERNEL_REV.lts"
+fakeroot "$W/root" $OLDREL $GOODS "$GOODSTAMP" "$GOODSTAMP"
+TSX_PIN_OLDER="stable:2222222222222222222222222222222222222222:aaaa lts:$OLDPIN:$OLDC" run && ok "accepted" || bad "refused: $(cat "$W/out.txt")"
+grep -q "^::warning title=kernel pin (lts)::the kernel package tsx-xx60-kernel-lts has the kernel $OLDREL, the pin of the older commit ${OLDC:0:12}\. This checkout pins ${LTS_REV:0:12}\." "$W/out.txt" && ok "a warning with both pins and the commit" || bad "warning: $(cat "$W/out.txt")"
+grep -q "^check-boot-images: lts $OLDREL has an OLDER pin (this checkout pins ${LTS_REV:0:12}), initramfs" "$W/out.txt" && ok "the report names the older pin" || bad "report: $(cat "$W/out.txt")"
+grep -q "^check-boot-images: stable $GOODS matches" "$W/out.txt" && ok "stable still checked" || bad "stable not checked"
+fakeroot "$W/root" $OLDREL $GOODS "$OLDSTAMP" "$GOODSTAMP"
+TSX_PIN_OLDER="lts:$OLDPIN:$OLDC" TSX_STAMP_OLDER="$OLDSTAMP:$OLDC" run && ok "an older pin and an older stamp together: accepted" || bad "refused: $(cat "$W/out.txt")"
+[ "$(grep -c '^::warning' "$W/out.txt")" = 2 ] && ok "one warning for the pin, one for the stamp" || bad "warnings: $(cat "$W/out.txt")"
+
+echo "== 19. TSX_PIN_OLDER does not hide another difference"
+fakeroot "$W/root" $OLDREL $GOODS "$GOODSTAMP" "$GOODSTAMP"
+TSX_PIN_OLDER="stable:$OLDPIN:$OLDC" run && bad "accepted the older pin of the other flavor" || ok "the older pin of the other flavor: refused"
+TSX_PIN_OLDER="lts:3333333333333333333333333333333333333333:$OLDC" run && bad "accepted a pin that the history does not have" || ok "a pin outside the history: refused"
+grep -q "lts: the boot image has kernel $OLDREL" "$W/out.txt" && ok "message names the kernel" || bad "message: $(cat "$W/out.txt")"
+grep -q '^::warning' "$W/out.txt" && bad "a warning for a refused pin" || ok "no warning"
+TSX_PIN_OLDER="lts:${OLDPIN:0:12}:$OLDC lts:$OLDPIN not-a-pin" run && bad "accepted a short pin in TSX_PIN_OLDER" || ok "only full 40 digit pins count"
+run && bad "accepted an older pin without TSX_PIN_OLDER" || ok "without TSX_PIN_OLDER an older pin fails as before"
+fakeroot "$W/root" $OLDREL $GOODS none "$GOODSTAMP"
+TSX_PIN_OLDER="lts:$OLDPIN:$OLDC" run && bad "accepted an initramfs without a stamp" || ok "an older pin and no stamp: refused"
+fakeroot "$W/root" $OLDREL $GOODS "$GOODSTAMP" "$GOODSTAMP"
+rm -rf "$W/root/lib/modules/$OLDREL"
+TSX_PIN_OLDER="lts:$OLDPIN:$OLDC" run && bad "accepted a rootfs without the modules" || ok "an older pin and no modules: refused"
+fakeroot "$W/root" $OLDREL $GOODS "$GOODSTAMP" "$GOODSTAMP"
+TSX_PIN_OLDER="lts:$OLDPIN:$OLDC" "$CHECK" --image lts "$W/root/boot/tsxboot-emmc-lts.img" "$W/pins" >"$W/out.txt" 2>&1 \
+	&& bad "accepted an older pin in --image" || ok "an older pin in --image: refused, also with TSX_PIN_OLDER"
+
+echo "== 20. kernel-pin-history.sh"
+if ! command -v git >/dev/null; then
+	bad "git is missing"
+else
+	G=$W/pinrepo
+	mkdir -p "$G/rootfs" "$G/kernel"
+	cp -a "$HERE/kernel-pin-history.sh" "$G/rootfs/"
+	gp() { git -C "$G" -c user.name=t -c user.email=t@example.org -c commit.gpgsign=false -c core.hooksPath=/dev/null "$@"; }
+	P1=1111111111111111111111111111111111111111 P2=2222222222222222222222222222222222222222 P3=3333333333333333333333333333333333333333
+	gp init -q
+	printf '# lts\n%s\n' $P1 > "$G/kernel/KERNEL_REV.lts"; printf '# stable\n%s\n' $P3 > "$G/kernel/KERNEL_REV.stable"
+	gp add -A; gp commit -qm one; K1=$(gp rev-parse HEAD)
+	echo other > "$G/README"; gp add README; gp commit -qm two
+	printf '# lts\n%s\n' $P2 > "$G/kernel/KERNEL_REV.lts"; gp commit -qam three; K3=$(gp rev-parse HEAD)
+	sh "$G/rootfs/kernel-pin-history.sh" > "$W/pins.txt" 2>"$W/pins.err" && ok "runs" || bad "history: $(cat "$W/pins.err")"
+	printf 'lts %s %s\nlts %s %s\nstable %s %s\n' $P2 $K3 $P1 $K1 $P3 $K1 | cmp -s - "$W/pins.txt" \
+		&& ok "one line for each commit that changed a pin, by flavor, newest first" || bad "history: $(cat "$W/pins.txt")"
+	sh "$G/rootfs/kernel-pin-history.sh" "$K3^" > "$W/pins.txt" 2>"$W/pins.err"
+	printf 'lts %s %s\nstable %s %s\n' $P1 $K1 $P3 $K1 | cmp -s - "$W/pins.txt" && ok "REV selects the history" || bad "history of $K3^: $(cat "$W/pins.txt")"
+	git clone -q --depth 1 "file://$G" "$W/pinshallow" 2>/dev/null
+	sh "$W/pinshallow/rootfs/kernel-pin-history.sh" > "$W/pins.txt" 2>"$W/pins.err" && bad "a shallow clone gave a history" || ok "a shallow clone: refused"
+fi
+
+echo "== 21. the wiring of the pin check"
+grep -q 'TSX_PIN_OLDER_OK: "1"' "$WF/rootfs.yml" && ok "rootfs.yml accepts an older pin" || bad "rootfs.yml has no TSX_PIN_OLDER_OK"
+grep -q 'TSX_PIN_OLDER_OK' "$WF/release.yml" && bad "release.yml accepts an older pin" || ok "release.yml does not accept an older pin"
+grep -q 'kernel-pin-history.sh' "$HERE/build-rootfs.sh" && grep -q -- '-e TSX_PIN_OLDER=' "$HERE/build-rootfs.sh" && ok "build-rootfs.sh passes the pin history to the check" || bad "build-rootfs.sh does not pass TSX_PIN_OLDER"
 
 echo "boot images: $N ok, $F failed"
 [ "$F" = 0 ]

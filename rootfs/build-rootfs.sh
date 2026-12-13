@@ -59,6 +59,11 @@
 # check-boot-images.py prints a warning with both stamps instead of an error.
 # This is the state after a change of the initramfs sources, until the kernel
 # packages of the next release are live. Every other difference still fails.
+# TSX_PIN_OLDER_OK=1 (rootfs.yml) accepts kernel packages whose kernel has the
+# pin of an older commit of this checkout (kernel-pin-history.sh, git and the
+# full history). check-boot-images.py prints a warning with both pins. This is
+# the state after a change of a pin, until the kernel packages of the next
+# release are live.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 TOP=$(cd "$HERE/../.." && pwd)
@@ -139,10 +144,14 @@ need_apk_tree() {
 
 rootfs() {
 	need_apk_tree; need_armv7
-	local mnt=() older=
+	local mnt=() older= pins_older=
 	if [ "${TSX_STAMP_OLDER_OK:-0}" = 1 ]; then
 		older=$("$HERE/initramfs-stamp-history.sh" | awk '{ printf "%s%s:%s", (NR > 1 ? " " : ""), $1, $2 }')
 		echo "initramfs stamps of the older commits: $(echo "$older" | wc -w)"
+	fi
+	if [ "${TSX_PIN_OLDER_OK:-0}" = 1 ]; then
+		pins_older=$("$HERE/kernel-pin-history.sh" | awk '{ printf "%s%s:%s:%s", (NR > 1 ? " " : ""), $1, $2, $3 }')
+		echo "kernel pins of the older commits: $(echo "$pins_older" | wc -w)"
 	fi
 	[ -d "$MODULES" ] && mnt=(-v "$MODULES:/modules:ro")
 	mnt+=(-v "$(cd "$TSX_APK_LOCAL" && pwd):/aports:ro")
@@ -151,7 +160,7 @@ rootfs() {
 		-e ALPINE="$ALPINE" -e PROFILE="${PROFILE:-ha}" -e TSX_DEV_ROOT_HASH="${TSX_DEV_ROOT_HASH:-}" -e KVER="$KVER" -e OUT=/w/out -e UIDGID="$UIDGID" -e IMG_MB="$IMG_MB" \
 		-e TSX_APK_URL="${TSX_APK_URL:-https://tsx-aports.unexceptional.net}" \
 		-e TFA_VENDOR_FETCH="${TFA_VENDOR_FETCH:-yes}" \
-		-e TSX_SKIP_BOOT_CHECK="${TSX_SKIP_BOOT_CHECK:-0}" -e TSX_STAMP_OLDER="$older" \
+		-e TSX_SKIP_BOOT_CHECK="${TSX_SKIP_BOOT_CHECK:-0}" -e TSX_STAMP_OLDER="$older" -e TSX_PIN_OLDER="$pins_older" \
 		"$IMAGE" $(arm32) /w/mkrootfs.sh
 }
 

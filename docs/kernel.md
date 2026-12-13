@@ -57,7 +57,9 @@ A stale package stops the build. To fix it, rebuild the `tsx-xx60-kernel-<flavor
 
 One difference does not stop the build when `TSX_STAMP_OLDER_OK=1` is set (`rootfs.yml` sets it): a kernel package whose initramfs has the stamp of an older commit of this checkout. `rootfs/initramfs-stamp-history.sh` lists these stamps from the git history (a full clone is necessary). Such a package comes from an older version of the same initramfs sources, so the build prints a warning with both stamps and the commit. This is the state after a change of the initramfs sources, until the kernel packages of the next release are live. An initramfs without a stamp, a stamp that is not in the history and a kernel that is not the pin still stop the build.
 
-`release.yml` checks each boot image that it builds with `check-boot-images.py --image <flavor> rootfs/out/tsxboot.img`. The kernel must be the pin, and the initramfs must have the stamp of the tag. An older stamp fails there.
+A change of a pin is the same case for the kernel. With `TSX_PIN_OLDER_OK=1` (`rootfs.yml` sets it), a kernel package whose kernel has the pin of an older commit of this checkout gives a warning with both pins, and the build goes on. `rootfs/kernel-pin-history.sh` lists these pins from the git history. This is the state after a change of a pin, until the kernel packages of the next release are live. A kernel with a pin that is not in the history of its flavor still stops the build.
+
+`release.yml` checks each boot image that it builds with `check-boot-images.py --image <flavor> rootfs/out/tsxboot.img`. The kernel must be the pin, and the initramfs must have the stamp of the tag. An older stamp or an older pin fails there.
 
 ### Carried commits per flavor
 

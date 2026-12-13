@@ -25,6 +25,10 @@
 #                  ("<stamp>:<commit>" words, build-rootfs.sh with
 #                  TSX_STAMP_OLDER_OK=1). check-boot-images.py gives a warning
 #                  for a kernel package with one of these stamps.
+#   TSX_PIN_OLDER  kernel pins of older commits ("<flavor>:<revision>:<commit>"
+#                  words, build-rootfs.sh with TSX_PIN_OLDER_OK=1).
+#                  check-boot-images.py gives a warning for a kernel package
+#                  with one of these pins.
 #   TSX_APK_LOCAL  required. A local copy of the published tree of the apk
 #                  repository of this project, <ALPINE>/common and
 #                  <ALPINE>/xx60. The image installs the profile meta package

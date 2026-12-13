@@ -28,11 +28,20 @@ initramfs sources differ, so the script prints a warning with both stamps and
 does not fail. This is the state between a change of the initramfs sources and
 the kernel packages of the next release. Every other difference still fails.
 
+TSX_PIN_OLDER (environment) lists the kernel pins of older commits of this
+checkout, as "<flavor>:<revision>:<commit>" words
+(rootfs/kernel-pin-history.sh, build-rootfs.sh with TSX_PIN_OLDER_OK=1). A
+kernel package of a flavor whose kernel release ends with an older pin of that
+flavor comes from the last release. The script prints a warning with both pins
+and checks the rest as usual. This is the state between a change of a pin and
+the kernel packages of the next release.
+
   check-boot-images.py --image FLAVOR IMG [PIN_DIR]
 
 checks one boot image (for example rootfs/out/tsxboot.img of a release
 build): the kernel release must end with the pin of FLAVOR, and the initramfs
-must have the stamp of this checkout. TSX_STAMP_OLDER does not apply.
+must have the stamp of this checkout. TSX_STAMP_OLDER and TSX_PIN_OLDER do
+not apply.
 """
 import gzip
 import os
@@ -113,8 +122,11 @@ def read_pin(pins, fl):
     return rev
 
 
-def image_parts(fl, img, rev):
-    """(release, stamp) of the boot image IMG, or None after bad()."""
+def image_parts(fl, img, rev, older_pins=None):
+    """(release, stamp) of the boot image IMG, or None after bad().
+
+    OLDER_PINS ({(flavor, 12 digit pin): commit}) lets a kernel with an older
+    pin of FLAVOR through, with a warning."""
     try:
         kernel, ramdisk = split_image(open(img, "rb").read())
     except ValueError as e:
@@ -125,9 +137,16 @@ def image_parts(fl, img, rev):
         bad("%s: no kernel release found in the boot image" % fl)
         return None
     if not rel.endswith("-g" + rev[:12]):
-        bad("%s: the boot image has kernel %s, the pin is %s (rebuild the tsx-xx60-kernel-%s package)"
-            % (fl, rel, rev, fl))
-        return None
+        m = re.search(r"-g([0-9a-f]{12})$", rel)
+        commit = (older_pins or {}).get((fl, m.group(1))) if m else None
+        if not commit:
+            bad("%s: the boot image has kernel %s, the pin is %s (rebuild the tsx-xx60-kernel-%s package)"
+                % (fl, rel, rev, fl))
+            return None
+        # A workflow command: GitHub shows the line as a warning of the run.
+        print("::warning title=kernel pin (%s)::the kernel package tsx-xx60-kernel-%s has the kernel %s, the pin of "
+              "the older commit %s. This checkout pins %s. The kernel packages of the next release carry the "
+              "new pin." % (fl, fl, rel, commit[:12], rev[:12]))
     try:
         cpio = gzip.decompress(ramdisk)
     except (OSError, EOFError, zlib.error):
@@ -135,6 +154,16 @@ def image_parts(fl, img, rev):
         return None
     got = cpio_file(cpio, STAMP_PATH)
     return rel, (got.decode().strip() if got is not None else "")
+
+
+def older_pins():
+    """{(flavor, 12 digit pin): commit} from TSX_PIN_OLDER."""
+    out = {}
+    for word in os.environ.get("TSX_PIN_OLDER", "").split():
+        parts = word.split(":")
+        if len(parts) == 3 and parts[0] in ("lts", "stable") and re.fullmatch(r"[0-9a-f]{40}", parts[1]):
+            out[(parts[0], parts[1][:12])] = parts[2]
+    return out
 
 
 def older_stamps():
@@ -181,6 +210,7 @@ def main():
     pins = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, "..", "kernel")
     want_stamp = this_stamp()
     older = older_stamps()
+    pins_older = older_pins()
     for fl in ("lts", "stable"):
         rev = read_pin(pins, fl)
         if not rev:
@@ -189,7 +219,7 @@ def main():
         if not os.path.isfile(img):
             bad("%s: no /boot/tsxboot-emmc-%s.img in the rootfs" % (fl, fl))
             continue
-        parts = image_parts(fl, img, rev)
+        parts = image_parts(fl, img, rev, pins_older)
         if not parts:
             continue
         rel, got = parts
@@ -211,15 +241,22 @@ def main():
                   "of the older commit %s. This checkout has the stamp %s. Only the initramfs sources differ "
                   "(rootfs/initramfs, install.sh, tsx-disk.sh, packages.pin). The kernel packages of the next "
                   "release carry the new stamp." % (fl, fl, got, older[got][:12], want_stamp))
-            print("check-boot-images: %s %s matches %s, initramfs %s is OLDER than this checkout (%s)"
-                  % (fl, rel, rev[:12], got[:12], want_stamp[:12]))
+            print("check-boot-images: %s %s %s, initramfs %s is OLDER than this checkout (%s)"
+                  % (fl, rel, pin_word(rel, rev), got[:12], want_stamp[:12]))
             continue
         if got != want_stamp:
             bad("%s: the initramfs stamp is %s, this checkout has %s (rebuild the tsx-xx60-kernel-%s package)"
                 % (fl, got[:12], want_stamp[:12], fl))
             continue
-        print("check-boot-images: %s %s matches %s, initramfs %s" % (fl, rel, rev[:12], got[:12]))
+        print("check-boot-images: %s %s %s, initramfs %s" % (fl, rel, pin_word(rel, rev), got[:12]))
     return 1 if failed else 0
+
+
+def pin_word(rel, rev):
+    """How the kernel release REL relates to the pin REV, for the report."""
+    if rel.endswith("-g" + rev[:12]):
+        return "matches " + rev[:12]
+    return "has an OLDER pin (this checkout pins %s)" % rev[:12]
 
 
 sys.exit(main())

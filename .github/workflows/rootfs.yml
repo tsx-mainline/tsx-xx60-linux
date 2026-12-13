@@ -13,7 +13,8 @@ jobs:
     runs-on: ubuntu-24.04-arm
     steps:
       # The full history: build-rootfs.sh lists the initramfs stamps of the
-      # older commits (TSX_STAMP_OLDER_OK below).
+      # older commits and the older kernel pins (TSX_STAMP_OLDER_OK and
+      # TSX_PIN_OLDER_OK below).
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -48,10 +49,15 @@ jobs:
       # and a kernel that is not the pin still stop the build. The release
       # workflow checks that the boot images it builds have the stamp of the
       # tag (check-boot-images.py --image).
+      # TSX_PIN_OLDER_OK: the same for a change of a kernel pin. The kernel
+      # packages of the published tree have the pin of an older commit of this
+      # history until the kernel packages of the next release are live. The
+      # build then gives a warning with both pins.
       - name: build rootfs + initramfs from packages (rootfs/build-rootfs.sh all)
         env:
           TFA_VENDOR_FETCH: "no"
           TSX_STAMP_OLDER_OK: "1"
+          TSX_PIN_OLDER_OK: "1"
           TSX_APK_LOCAL: ${{ github.workspace }}/apk-tree
         run: rootfs/build-rootfs.sh all
 
