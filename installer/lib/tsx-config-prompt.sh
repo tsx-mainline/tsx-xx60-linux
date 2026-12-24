@@ -10,7 +10,9 @@
 #   tsx_config_prompt OUTFILE [DEFAULTS_FILE]
 #
 # DEFAULTS_FILE (optional) is an existing panel.conf, for example one pulled
-# from a panel that is being reinstalled. The prompts offer its values as the
+# from a panel that is being reinstalled. OUTFILE starts as a copy of it, so a
+# key that no prompt asks (for example ORIENTATION, CAMERA or BT_PROXY) stays.
+# An asked key gets the answer. The prompts offer the values of the file as the
 # default answers instead of the built-in ones. The function reads from the own
 # stdin of this process. That is a real terminal for an interactive install.
 # A scripted install feeds one answer per line, in the order printed (see
@@ -183,6 +185,13 @@ tsx_config_root_login_message() {
 tsx_config_prompt() {
 	OUTFILE=$1; TCP_DEFAULTS=${2:-}
 	: > "$OUTFILE"; chmod 600 "$OUTFILE"
+	# Keep the keys that no prompt asks. tsx-config set replaces an asked key
+	# in place, so each key stays once. It adds a new key at the end, so the
+	# copy must end with a newline.
+	if [ -n "$TCP_DEFAULTS" ]; then
+		cat "$TCP_DEFAULTS" > "$OUTFILE"
+		[ -z "$(tail -c 1 "$OUTFILE")" ] || echo >> "$OUTFILE"
+	fi
 	echo "== Panel configuration (blank = built-in default, see docs/rootfs.md and installer/panel.conf.example) ==" >&2
 
 	_tcp_ask PANEL_NAME "Panel name (letters/digits/-, shown in HA/sendspin/voice; blank = <model>-<MAC>)"

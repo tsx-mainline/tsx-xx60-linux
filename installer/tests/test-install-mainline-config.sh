@@ -165,6 +165,34 @@ EOF
 echo "$PROMPT_OUT3" | grep -q "keeping this panel's existing HA_API_KEY" && ok "the reinstall says it keeps the key" || bad "no keep message"
 echo "$PROMPT_OUT3" | grep -q '^NEW=\[\]$' && ok "nothing to show at the end of a reinstall that kept the key" || bad "TSX_NEW_API_KEY set on a reinstall"
 
+echo "== reinstall: the keys that no prompt asks stay, and no key is there twice =="
+KEPT="$W/kept-defaults.conf"
+# No newline at the end of the last line, as a hand-edited file can have.
+printf '%s\n' '# hand-edited' 'PANEL_NAME="OLD-NAME"' 'ORIENTATION="portrait"' 'CAMERA="snapshot"' 'BT_PROXY="on"' > "$KEPT"
+printf '%s' 'KEY_LED_BLANK="7"' >> "$KEPT"
+PCONF5="$W/prompted5.conf"
+PROMPT_OUT5=$(cd "$HERE" && TSX_CONFIG_BIN="$TSX_CONFIG_BIN" bash -c '. lib/tsx-config-prompt.sh; tsx_config_prompt "'"$PCONF5"'" "'"$KEPT"'"' 2>&1 <<'EOF'
+TSS-10-NEW
+https://ha.example.org/lovelace/home
+trusted
+America/Denver
+off
+no
+
+
+
+
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI test@host
+EOF
+)
+for kv in PANEL_NAME=TSS-10-NEW ORIENTATION=portrait CAMERA=snapshot BT_PROXY=on KEY_LED_BLANK=7 TZ_NAME=America/Denver; do
+	GOT=$(TSX_CONF="$PCONF5" "$TSX_CONFIG_BIN" get "${kv%%=*}" 2>/dev/null)
+	[ "$GOT" = "${kv#*=}" ] && ok "reinstall: $kv" || bad "reinstall: ${kv%%=*} is '$GOT', not '${kv#*=}' (output: $PROMPT_OUT5)"
+done
+DUP=$(sed -n 's/^[[:space:]]*\([A-Z_][A-Z_]*\)=.*/\1/p' "$PCONF5" | sort | uniq -d | tr '\n' ' ')
+[ -z "$DUP" ] && ok "reinstall: each key is there once" || bad "reinstall: keys twice: $DUP"
+[ "$(stat -c '%a' "$PCONF5" 2>/dev/null)" = 600 ] && ok "reinstall: the panel.conf is mode 600" || bad "reinstall: panel.conf mode wrong"
+
 echo "== answering 'no' leaves the API unencrypted =="
 PCONF4="$W/prompted4.conf"
 (cd "$HERE" && TSX_CONFIG_BIN="$TSX_CONFIG_BIN" bash -c '. lib/tsx-config-prompt.sh; tsx_config_prompt "'"$PCONF4"'" ""' >/dev/null 2>&1 <<'EOF'

@@ -345,7 +345,7 @@ The installer builds `/data/tsx/panel.conf` after it arms the rescue and before 
 
 | Mode | Behavior |
 |---|---|
-| Prompts (default) | Each prompt has a default. Enter keeps it. On a reinstall, the installer first reads the existing `/data/tsx/panel.conf` and offers its values. |
+| Prompts (default) | Each prompt has a default. Enter keeps it. On a reinstall, the installer first reads the existing `/data/tsx/panel.conf` and offers its values. A key that no prompt asks (for example `ORIENTATION`, `CAMERA`, `BT_PROXY` or `KEY_LED_BLANK`) stays as it is. |
 | `--config FILE` | The installer uses `FILE` with no prompts. Use it for scripted and multi-panel installs. |
 | `--yes`, no `--config` | No prompts and no `panel.conf`. A reinstall keeps the file of the panel. |
 
