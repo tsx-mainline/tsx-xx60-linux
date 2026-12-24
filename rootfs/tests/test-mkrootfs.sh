@@ -9,6 +9,7 @@
 #   - the image files and the module trees are owned by root and have no write
 #     bit for the group or others (check-image-modes.sh)
 #   - /init reads the orientation from the mounted root
+#   - a service of the boot or default runlevel with no init script stops the build
 # The tools of tsx-linux-common are in tests/common.
 set -u
 HERE=$(cd "$(dirname "$0")/.." && pwd)
@@ -71,6 +72,29 @@ grep -q 'adduser -D -H -s /sbin/nologin.*tsx-setup' "$MK" && ok "mkrootfs.sh cre
 for s in tsx-setup-helper tsx-setupd; do
 	sh "$HERE/profile.sh" has kiosk svc "$s" && ok "the kiosk and ha profiles enable $s in the default runlevel" || bad "the kiosk profile does not enable $s in the default runlevel (no setup page on the panel)"
 done
+
+echo "== a missing service stops the build =="
+# run the two service loops of mkrootfs.sh with a made-up init.d folder and a
+# stub rc-update, under "sh -e" as the chroot shell of the build runs them. The
+# stub is a program, because not each busybox sh takes a "-" in a function name.
+mkdir -p "$T/stub"; printf '#!/bin/sh\nexit 0\n' > "$T/stub/rc-update"; chmod 755 "$T/stub/rc-update"
+{	sed -n '/^for s in root localmount .*; do$/,/^for s in mount-ro /p' "$MK" | sed '$d' | sed "s|/etc/init\.d/|$T/init.d/|g"
+} > "$T/svc.sh"
+grep -q 'rc-update add $s default' "$T/svc.sh" && ok "found the service loops of mkrootfs.sh" || bad "no service loops in mkrootfs.sh"
+BASE="root localmount modules sysctl hostname bootmisc syslog swclock seedrng udev-postmount machine-id"
+svc_run() {  # svc_run NAME: make each init script except NAME, then run the loops
+	rm -rf "$T/init.d"; mkdir -p "$T/init.d"
+	for s in $BASE bootsvc defsvc; do [ "$s" = "$1" ] || : > "$T/init.d/$s"; done
+	PATH="$T/stub:$PATH" TSX_SVC_BOOT=bootsvc TSX_SVC_DEFAULT=defsvc sh -e "$T/svc.sh" 2>&1
+}
+out=$(svc_run none); rc=$?
+[ $rc = 0 ] && ok "all init scripts present: the build goes on" || bad "all present (rc $rc): $out"
+for s in bootsvc localmount; do
+	out=$(svc_run $s); rc=$?
+	[ $rc != 0 ] && echo "$out" | grep -qx "MISSING boot service $s" && ok "no init script for the boot service $s: the build stops" || bad "missing boot service $s (rc $rc): $out"
+done
+out=$(svc_run defsvc); rc=$?
+[ $rc != 0 ] && echo "$out" | grep -qx "MISSING service defsvc" && ok "no init script for a default service: the build stops" || bad "missing default service (rc $rc): $out"
 
 echo "== owner and modes of the image files =="
 CHK=$HERE/check-image-modes.sh

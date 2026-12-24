@@ -229,7 +229,7 @@ case " $TSX_USERS " in *" tsx-setup "*)
 esac
 for s in devfs dmesg udev udev-trigger udev-settle; do rc-update add $s sysinit; done
 for s in root localmount modules sysctl hostname bootmisc syslog swclock seedrng udev-postmount machine-id $TSX_SVC_BOOT; do
-	[ -e /etc/init.d/$s ] && rc-update add $s boot || echo "no service $s"
+	[ -e /etc/init.d/$s ] && rc-update add $s boot || { echo "MISSING boot service $s"; exit 1; }
 done
 for s in $TSX_SVC_DEFAULT; do
 	[ -e /etc/init.d/$s ] && rc-update add $s default || { echo "MISSING service $s"; exit 1; }
