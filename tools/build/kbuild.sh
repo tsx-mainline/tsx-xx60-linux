@@ -23,15 +23,18 @@
 # stable uses kernel/KERNEL_REV.stable, branch tsx-xx60-stable. Both branches
 # use the same config fragment name, arch/arm/configs/tsx-xx60.config.
 #
-# Kernel source: LINUX_DIR (default: ../linux-<flavor>, a sibling checkout of
-# this repo, for example ../linux-lts). If it does not exist, the script clones
+# Kernel source: LINUX_DIR (default: ../linux-xx60-<flavor>, a sibling checkout
+# of this repo, for example ../linux-xx60-lts). If it does not exist, the script clones
 # https://github.com/tsx-mainline/linux and checks out the commit in
 # kernel/KERNEL_REV.<flavor>. The script uses an EXISTING LINUX_DIR as it is
 # and never modifies it (no fetch, no checkout). That checkout must already
 # have the right commit. A mismatch only gives a warning.
 #
-# Env: LINUX_DIR, BUILD_DIR (default <LINUX_DIR>/../build-<flavor>), OUT_DIR
-# (default <LINUX_DIR>/../out-<flavor>), J (default: all cores). CCACHE=1
+# Every default folder name has the family name, so that the builds of two
+# board repos next to each other do not share a folder.
+#
+# Env: LINUX_DIR, BUILD_DIR (default <LINUX_DIR>/../build-xx60-<flavor>), OUT_DIR
+# (default <LINUX_DIR>/../out-xx60-<flavor>), J (default: all cores). CCACHE=1
 # turns on ccache (ci/Dockerfile.ccache, cache dir CCACHE_DIR, default
 # ~/.cache/tsx-ccache). It is off by default, so a first build needs
 # nothing persistent.
@@ -53,14 +56,14 @@ set -- "${ARGS[@]}"
 B= OUT= J=$(nproc) WDIR=
 while getopts "f:w:o:d:j:" o; do case $o in
 	f) FLAVOR=$OPTARG;; w) WDIR=$OPTARG;; o) B=$OPTARG;; d) OUT=$OPTARG;; j) J=$OPTARG;;
-	*) sed -n '2,40p' "$0"; exit 1;; esac; done
+	*) sed -n '2,43p' "$0"; exit 1;; esac; done
 shift $((OPTIND-1))
 case $FLAVOR in lts|stable) ;; *) echo "kbuild: --flavor/-f must be lts or stable (got $FLAVOR)"; exit 1;; esac
 
 REV_FILE=$REPO/kernel/KERNEL_REV.$FLAVOR
 [ -f "$REV_FILE" ] || { echo "kbuild: no $REV_FILE"; exit 1; }
 KERNEL_REV=$(grep -v '^#' "$REV_FILE" | tr -d ' \t\r\n')
-LINUX_DIR=${WDIR:-${LINUX_DIR:-$TOP/linux-$FLAVOR}}
+LINUX_DIR=${WDIR:-${LINUX_DIR:-$TOP/linux-xx60-$FLAVOR}}
 [ -n "$WDIR" ] && LINUX_DIR=$(cd "$WDIR" && pwd)
 
 if [ ! -e "$LINUX_DIR" ]; then
@@ -71,7 +74,7 @@ fi
 HEAD=$(git -C "$LINUX_DIR" rev-parse HEAD 2>/dev/null || echo '?')
 [ "$HEAD" = "$KERNEL_REV" ] || echo "kbuild: WARNING: $LINUX_DIR is at $HEAD, $REV_FILE wants $KERNEL_REV (not touching your checkout)"
 
-P=$(dirname "$LINUX_DIR"); B=${BUILD_DIR:-${B:-$P/build-$FLAVOR}}; OUT=${OUT_DIR:-${OUT:-$P/out-$FLAVOR}}
+P=$(dirname "$LINUX_DIR"); B=${BUILD_DIR:-${B:-$P/build-xx60-$FLAVOR}}; OUT=${OUT_DIR:-${OUT:-$P/out-xx60-$FLAVOR}}
 mkdir -p "$B" "$OUT"
 echo "kernel flavor: $FLAVOR ($REV_FILE)"
 

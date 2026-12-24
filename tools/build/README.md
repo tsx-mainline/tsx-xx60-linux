@@ -28,7 +28,7 @@ rootfs/mkbootimg.sh                          # packs the installed-system boot i
 PROFILE=console TSX_APK_LOCAL=<apk tree> rootfs/build-rootfs.sh rootfs   # a rootfs without the kiosk and Home Assistant
 ```
 
-`kbuild.sh` reads the kernel source from `LINUX_DIR` (default: `../linux-<flavor>`, for example `../linux-lts`, a sibling checkout of this repo). If that directory does not exist, the script clones `https://github.com/tsx-mainline/linux` and checks out the commit that `kernel/KERNEL_REV.<flavor>` pins. The script uses an existing `LINUX_DIR` as it is and never changes it. If its HEAD does not match `kernel/KERNEL_REV.<flavor>`, the script only prints a warning.
+`kbuild.sh` reads the kernel source from `LINUX_DIR` (default: `../linux-xx60-<flavor>`, for example `../linux-xx60-lts`, a sibling checkout of this repo). If that directory does not exist, the script clones `https://github.com/tsx-mainline/linux` and checks out the commit that `kernel/KERNEL_REV.<flavor>` pins. The script uses an existing `LINUX_DIR` as it is and never changes it. If its HEAD does not match `kernel/KERNEL_REV.<flavor>`, the script only prints a warning.
 
 ### Build remotely (optional)
 
@@ -56,7 +56,7 @@ BUILD_HOST=<ssh host> BUILD_DIR=<path on that host> \
 
 ### Stage the kernel modules
 
-The image gets its kernel modules from the kernel packages, which hold both flavors. `rootfs/build-rootfs.sh modules` is for the kernel bundle of tsx-aports (the `kbundle` job of `.github/workflows/release.yml`). The release build also puts the staged tree of its own kernel in the image when no kernel package has it. A `rootfs` build through `remote-build.sh` clears `rootfs/modules/` on the host first. The command stages one kernel build dir (`KBUILD`) into `rootfs/modules/lib/modules/<release>`. It replaces only that release and older trees of the same series (the same `major.minor`). The tree of the other flavor stays. If you do not set `KBUILD`, it stages every default flavor build dir that `kbuild.sh` made next to this repo (`../build-lts` and `../build-stable`).
+The image gets its kernel modules from the kernel packages, which hold both flavors. `rootfs/build-rootfs.sh modules` is for the kernel bundle of tsx-aports (the `kbundle` job of `.github/workflows/release.yml`). The release build also puts the staged tree of its own kernel in the image when no kernel package has it. A `rootfs` build through `remote-build.sh` clears `rootfs/modules/` on the host first. The command stages one kernel build dir (`KBUILD`) into `rootfs/modules/lib/modules/<release>`. It replaces only that release and older trees of the same series (the same `major.minor`). The tree of the other flavor stays. If you do not set `KBUILD`, it stages every default flavor build dir that `kbuild.sh` made next to this repo (`../build-xx60-lts` and `../build-xx60-stable`).
 
 ```
 tools/build/kbuild.sh --flavor lts kernel
@@ -105,8 +105,8 @@ tools/build/kbuild.sh [-f lts|stable] [-w LINUX_DIR] [-o BUILD_DIR] [-d OUT_DIR]
 |---|---|
 | `-f` | `lts` |
 | `-w` | `$LINUX_DIR` |
-| `-o` | `<LINUX_DIR>/../build-<flavor>` |
-| `-d` | `<LINUX_DIR>/../out-<flavor>` |
+| `-o` | `<LINUX_DIR>/../build-xx60-<flavor>` |
+| `-d` | `<LINUX_DIR>/../out-xx60-<flavor>` |
 | `-j` | All cores |
 | Steps | `kernel image` |
 
@@ -166,7 +166,7 @@ A `rootfs` build through this script uses `TFA_VENDOR_FETCH=no` and runs `ci/che
 ### Limits
 
 - `remote-build.sh` has no `vendor`, `dtbs_check` or busybox-initramfs targets. Run those directly on the target machine with the existing scripts. `ci/Dockerfile.dt` builds the `dtbs_check` image.
-- `image` uses the kernel in `out-<flavor>/` on the same host. For a remote build, run `kernel` there first (with the same `--flavor`).
+- `image` uses the kernel in `out-xx60-<flavor>/` on the same host. For a remote build, run `kernel` there first (with the same `--flavor`).
 
 ## CI release asset for tsx-aports (`tsx-xx60-kernel-<flavor>-bundle.tar.zst`)
 

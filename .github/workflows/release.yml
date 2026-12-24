@@ -56,7 +56,7 @@ jobs:
       - name: cache the kernel fork checkout (${{ matrix.flavor }})
         uses: actions/cache@v4
         with:
-          path: ../linux-${{ matrix.flavor }}
+          path: ../linux-xx60-${{ matrix.flavor }}
           key: linux-${{ matrix.flavor }}-${{ hashFiles(format('kernel/KERNEL_REV.{0}', matrix.flavor)) }}
 
       - name: build the kernel (tools/build/kbuild.sh --flavor ${{ matrix.flavor }})
@@ -65,10 +65,10 @@ jobs:
       - name: kernelrelease / commit / sha256
         id: info
         run: |
-          echo "release=$(cat ../out-${{ matrix.flavor }}/kernel.release)" >> "$GITHUB_OUTPUT"
-          cat ../out-${{ matrix.flavor }}/kernel.release
-          cat ../out-${{ matrix.flavor }}/kernel.commit
-          cat ../out-${{ matrix.flavor }}/sha256sums.txt
+          echo "release=$(cat ../out-xx60-${{ matrix.flavor }}/kernel.release)" >> "$GITHUB_OUTPUT"
+          cat ../out-xx60-${{ matrix.flavor }}/kernel.release
+          cat ../out-xx60-${{ matrix.flavor }}/kernel.commit
+          cat ../out-xx60-${{ matrix.flavor }}/sha256sums.txt
 
       # rootfs/build-rootfs.sh's own "modules" case: strips this flavor's
       # *.ko into rootfs/modules/lib/modules/<release>/ (uses the same
@@ -78,15 +78,15 @@ jobs:
       # flavor's zImage) does not have to pull either flavor's ~30 MiB
       # zImage/dtb pair for nothing.
       - name: this flavor's kernel modules tree (rootfs/build-rootfs.sh modules)
-        run: KBUILD=../build-${{ matrix.flavor }} rootfs/build-rootfs.sh modules
+        run: KBUILD=../build-xx60-${{ matrix.flavor }} rootfs/build-rootfs.sh modules
 
       # upload-artifact refuses a path with "..", so the small files of the
-      # build (../out-<flavor>) are copied into the workspace first. test.img
+      # build (../out-xx60-<flavor>) are copied into the workspace first. test.img
       # stays out.
       - name: collect the kernel files to upload
         run: |
           mkdir -p upload
-          cd ../out-${{ matrix.flavor }}
+          cd ../out-xx60-${{ matrix.flavor }}
           cp zImage meson8m2-crestron-*.dtb kernel.release kernel.commit sha256sums.txt "$GITHUB_WORKSPACE/upload/"
           ls -l "$GITHUB_WORKSPACE/upload"
 
@@ -139,7 +139,7 @@ jobs:
         if: steps.cache.outputs.cache-hit != 'true'
         with:
           name: kernel-lts
-          path: ../out-lts
+          path: ../out-xx60-lts
 
       - uses: actions/download-artifact@v4
         if: steps.cache.outputs.cache-hit != 'true'
@@ -147,13 +147,13 @@ jobs:
           name: rootfs
           path: rootfs/out
 
-      - name: ci/build-rescue.sh --kdir ../out-lts --flavor shared
+      - name: ci/build-rescue.sh --kdir ../out-xx60-lts --flavor shared
         if: steps.cache.outputs.cache-hit != 'true'
         env:
           TSX_APK_LOCAL: ${{ github.workspace }}/apk-tree
         run: |
           mkdir -p rescue-out
-          ci/build-rescue.sh --kdir ../out-lts --flavor shared --out rescue-out/rescue.img
+          ci/build-rescue.sh --kdir ../out-xx60-lts --flavor shared --out rescue-out/rescue.img
 
       - uses: actions/upload-artifact@v4
         with:
@@ -272,7 +272,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: kernel-${{ matrix.flavor }}
-          path: ../out-${{ matrix.flavor }}
+          path: ../out-xx60-${{ matrix.flavor }}
 
       - uses: actions/download-artifact@v4
         with:
@@ -281,7 +281,7 @@ jobs:
 
       - name: this flavor's installed-system boot image (rootfs/mkbootimg.sh)
         env:
-          KDIR: ../out-${{ matrix.flavor }}
+          KDIR: ../out-xx60-${{ matrix.flavor }}
         run: rootfs/mkbootimg.sh
 
       # The boot image goes into the payload and into the kernel bundle of
@@ -300,7 +300,7 @@ jobs:
           mkdir -p payload-out
           installer/emmc/mk-tsxroot-emmc.sh \
             --rootfs-tar rootfs/out/rootfs.tar.gz \
-            --modules-ver "$(cat ../out-${{ matrix.flavor }}/kernel.release)" \
+            --modules-ver "$(cat ../out-xx60-${{ matrix.flavor }}/kernel.release)" \
             --bytes 3074424832 \
             --flavor ${{ matrix.flavor }} \
             --out payload-out/root.img
@@ -343,7 +343,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: kernel-${{ matrix.flavor }}
-          path: ../out-${{ matrix.flavor }}
+          path: ../out-xx60-${{ matrix.flavor }}
 
       - uses: actions/download-artifact@v4
         with:
@@ -358,13 +358,13 @@ jobs:
       - name: assemble the bundle (same 6 files stage-kernel.sh stages from a build host)
         run: |
           set -eu
-          KREL=$(cat ../out-${{ matrix.flavor }}/kernel.release)
+          KREL=$(cat ../out-xx60-${{ matrix.flavor }}/kernel.release)
           OUT=kbundle-out
           mkdir -p "$OUT"
-          cp ../out-${{ matrix.flavor }}/zImage "$OUT"/
-          cp ../out-${{ matrix.flavor }}/meson8m2-crestron-tsw1060.dtb "$OUT"/
-          cp ../out-${{ matrix.flavor }}/kernel.release "$OUT"/
-          cp ../out-${{ matrix.flavor }}/kernel.commit "$OUT"/
+          cp ../out-xx60-${{ matrix.flavor }}/zImage "$OUT"/
+          cp ../out-xx60-${{ matrix.flavor }}/meson8m2-crestron-tsw1060.dtb "$OUT"/
+          cp ../out-xx60-${{ matrix.flavor }}/kernel.release "$OUT"/
+          cp ../out-xx60-${{ matrix.flavor }}/kernel.commit "$OUT"/
           cp payload-${{ matrix.flavor }}/boot.img "$OUT"/tsxboot-emmc.img
           # rootfs/modules is exactly lib/modules/<KREL>/... (this flavor only,
           # per-flavor artifact) -- tar it up the same way modules_install +

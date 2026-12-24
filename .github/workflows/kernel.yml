@@ -19,26 +19,26 @@ jobs:
       - name: cache the kernel fork checkout (${{ matrix.flavor }})
         uses: actions/cache@v4
         with:
-          path: ../linux-${{ matrix.flavor }}
+          path: ../linux-xx60-${{ matrix.flavor }}
           key: linux-${{ matrix.flavor }}-${{ hashFiles(format('kernel/KERNEL_REV.{0}', matrix.flavor)) }}
 
-      - name: build (tools/build/kbuild.sh --flavor ${{ matrix.flavor }}, clones ../linux-${{ matrix.flavor }} at kernel/KERNEL_REV.${{ matrix.flavor }} if not cached)
+      - name: build (tools/build/kbuild.sh --flavor ${{ matrix.flavor }}, clones ../linux-xx60-${{ matrix.flavor }} at kernel/KERNEL_REV.${{ matrix.flavor }} if not cached)
         run: tools/build/kbuild.sh --flavor ${{ matrix.flavor }} kernel image
 
       - name: kernelrelease / commit / sha256
         id: info
         run: |
-          echo "release=$(cat ../out-${{ matrix.flavor }}/kernel.release)" >> "$GITHUB_OUTPUT"
-          cat ../out-${{ matrix.flavor }}/kernel.release
-          cat ../out-${{ matrix.flavor }}/kernel.commit
-          cat ../out-${{ matrix.flavor }}/sha256sums.txt
+          echo "release=$(cat ../out-xx60-${{ matrix.flavor }}/kernel.release)" >> "$GITHUB_OUTPUT"
+          cat ../out-xx60-${{ matrix.flavor }}/kernel.release
+          cat ../out-xx60-${{ matrix.flavor }}/kernel.commit
+          cat ../out-xx60-${{ matrix.flavor }}/sha256sums.txt
 
       # upload-artifact refuses a path with "..", so the files of the build
-      # (../out-<flavor>) are copied into the workspace first.
+      # (../out-xx60-<flavor>) are copied into the workspace first.
       - name: collect the files to upload
         run: |
           mkdir -p upload
-          cp ../out-${{ matrix.flavor }}/* upload/
+          cp ../out-xx60-${{ matrix.flavor }}/* upload/
           ls -l upload
 
       - uses: actions/upload-artifact@v4

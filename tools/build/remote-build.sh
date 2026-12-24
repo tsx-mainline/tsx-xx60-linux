@@ -18,7 +18,7 @@
 #                    branch). The script also pushes the shared .git. It runs
 #                    kbuild.sh on the host (zImage dtbs modules, -j20). It
 #                    pulls back zImage, the board DTB, test.img, kernel.release
-#                    and kernel.commit to <worktree>/../out-<flavor> or --dest DIR.
+#                    and kernel.commit to <worktree>/../out-xx60-<flavor> or --dest DIR.
 #   rootfs           push the rootfs/ sources, run build-rootfs.sh rootfs, and
 #                    pull back rootfs.{ext4,tar.gz,manifest,sizes,sha256} to
 #                    rootfs/out or --dest. The image comes from packages, so
@@ -33,7 +33,7 @@
 #                    (from the packages of rootfs/initramfs/packages.pin, so
 #                    TSX_APK_LOCAL is required)
 #   image [--flavor lts|stable | BRANCH]   run rootfs/mkbootimg.sh with KDIR set to
-#                    the out-<flavor>/ of the worktree of the resolved branch
+#                    the out-xx60-<flavor>/ of the worktree of the resolved branch
 #                    (the same default and override rule as "kernel").
 #                    Output: tsxboot.img{,.sha256}. Run "kernel" and
 #                    "initramfs" on the host first.
@@ -124,7 +124,7 @@ if [ -z "${BUILD_HOST:-}" ]; then
 	initramfs) "$REPO/rootfs/build-rootfs.sh" initramfs
 		[ -z "$DEST" ] || { mkdir -p "$DEST"; cp "$REPO/rootfs/out/initramfs-switchroot.cpio.gz" "$DEST/"; }
 		exit 0;;
-	image) KDIR=${KDIR:-$TOP/out-$FLAVOR} "$REPO/rootfs/mkbootimg.sh"
+	image) KDIR=${KDIR:-$TOP/out-xx60-$FLAVOR} "$REPO/rootfs/mkbootimg.sh"
 		[ -z "$DEST" ] || { mkdir -p "$DEST"; cp "$REPO"/rootfs/out/tsxboot.img* "$DEST/"; }
 		exit 0;;
 	sync|jobs) say "$CMD is a no-op for a local build"; exit 0;;
@@ -258,8 +258,8 @@ kernel)
 	push_common; push_git; push_tree "$wt" "$rwt"
 	say "push done ($(( $(date +%s) - t0 )) s)"
 	rjob "kernel-$br" "flock $BUILD_DIR/kernel/.kbuild-$br.lock $BUILD_DIR/tools/build/kbuild.sh -f $FLAVOR -w $rwt ${J:+-j $J} kernel image"
-	to=${DEST:-$(dirname "$wt")/out-$FLAVOR}
-	rout=$(dirname "$rwt")/out-$FLAVOR
+	to=${DEST:-$(dirname "$wt")/out-xx60-$FLAVOR}
+	rout=$(dirname "$rwt")/out-xx60-$FLAVOR
 	say "artifacts:"
 	maybe_pull "$to" "$rout/zImage" "$rout/meson8m2-crestron-tsw1060.dtb" "$rout/test.img" "$rout/kernel.release" "$rout/kernel.commit"
 	# the TSW-760 DTB exists from the kernel commit that added its DTS on
@@ -303,7 +303,7 @@ initramfs)
 image)
 	br=${ARG:-$(flavor_branch "$FLAVOR")}; wt=$(worktree_of "$br")
 	[ -n "$wt" ] || { echo "branch $br is not checked out in any worktree"; exit 1; }
-	kd=$(dirname "$(remote_worktree_path "$wt")")/out-$FLAVOR
+	kd=$(dirname "$(remote_worktree_path "$wt")")/out-xx60-$FLAVOR
 	push_common; push_rootfs
 	rjob image "cd $BUILD_DIR/rootfs && KDIR=$kd ./mkbootimg.sh"
 	say "artifacts:"; maybe_pull "${DEST:-$REPO/rootfs/out}" "$BUILD_DIR/rootfs/out/tsxboot.img" "$BUILD_DIR/rootfs/out/tsxboot.img.sha256";;

@@ -90,6 +90,8 @@ jobs:
         run: sh rootfs/tests/test-armv7-retry.sh
       - name: rootfs/tests/test-mkrootfs.sh - the wiring of the image build (apk tree, root password, files, users)
         run: sh rootfs/tests/test-mkrootfs.sh
+      - name: tools/build/tests/test-default-dirs.sh - the default folders of kbuild.sh have the family name
+        run: tools/build/tests/test-default-dirs.sh
       - name: tools/build/tests/test-no-pull.sh - remote build can leave artifacts on the host
         run: tools/build/tests/test-no-pull.sh
       - name: tools/build/tests/test-send-guard.sh - remote build refuses ignored and proprietary files

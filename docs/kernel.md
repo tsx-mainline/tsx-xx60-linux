@@ -224,7 +224,7 @@ The build is local by default. It needs no build host and no environment variabl
 CCACHE=1 tools/build/kbuild.sh           # same, with a persistent ccache (~/.cache/tsx-ccache)
 ```
 
-`kbuild.sh` builds in docker on the machine where you run it (`ci/Dockerfile.mainline`, built automatically if it is missing). It reads the kernel source from `LINUX_DIR` (default `../linux-<flavor>`, for example `../linux-lts`, a sibling checkout of this repo). If the directory does not exist, the script clones `github.com/tsx-mainline/linux` and checks out `kernel/KERNEL_REV.<flavor>`.
+`kbuild.sh` builds in docker on the machine where you run it (`ci/Dockerfile.mainline`, built automatically if it is missing). It reads the kernel source from `LINUX_DIR` (default `../linux-xx60-<flavor>`, for example `../linux-xx60-lts`, a sibling checkout of this repo). If the directory does not exist, the script clones `github.com/tsx-mainline/linux` and checks out `kernel/KERNEL_REV.<flavor>`. The default build and output folders are `../build-xx60-<flavor>` and `../out-xx60-<flavor>`.
 
 You can run the build on another machine with `tools/build/remote-build.sh`. Two variables with no default drive it. If you set neither, it runs the same local build:
 

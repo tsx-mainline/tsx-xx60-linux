@@ -27,11 +27,12 @@
 # kernel packages. A tree that the packages lack, for example the one of the
 # kernel that a release builds, comes from here. The default KBUILD is every
 # flavor build dir that tools/build/kbuild.sh made next to this repo
-# (../build-lts and ../build-stable, whichever exist), else ../build.
+# (../build-xx60-lts and ../build-xx60-stable, whichever exist), else
+# ../build-xx60.
 # "modules" replaces only the dir of that release and the older trees of the
 # same kernel series (same major.minor, for example an earlier 6.18.y build).
 # The tree of the other flavor stays. Run "modules" once per flavor
-# (KBUILD=../build-lts, then KBUILD=../build-stable) to stage both.
+# (KBUILD=../build-xx60-lts, then KBUILD=../build-xx60-stable) to stage both.
 # KVER selects which release trees under modules/lib/modules/ the image build may
 # copy. The default is every release dir found there, space-separated.
 # Downloads: only Alpine packages from dl-cdn.alpinelinux.org (branch $ALPINE)
@@ -71,7 +72,7 @@ OUT=$HERE/out; mkdir -p "$OUT"
 ALPINE=${ALPINE:-v3.24}
 IMAGE=${IMAGE:-alpine:3.24}
 KBUILD_SET=${KBUILD:+1}
-KBUILD=${KBUILD:-$TOP/build}
+KBUILD=${KBUILD:-$TOP/build-xx60}
 MODULES=$HERE/modules
 # The "|| true" after the pipe is needed. Under pipefail, the ls exit status
 # is nonzero when $MODULES/lib/modules does not exist yet. That is the normal
@@ -185,9 +186,9 @@ modules_all() {
 	local f n=0
 	if [ -n "$KBUILD_SET" ]; then modules; return; fi
 	for f in lts stable; do
-		[ -d "$TOP/build-$f" ] || continue
-		echo "modules: $f from $TOP/build-$f"
-		KBUILD=$TOP/build-$f modules; n=$((n + 1))
+		[ -d "$TOP/build-xx60-$f" ] || continue
+		echo "modules: $f from $TOP/build-xx60-$f"
+		KBUILD=$TOP/build-xx60-$f modules; n=$((n + 1))
 	done
 	[ "$n" -gt 0 ] || modules
 }
