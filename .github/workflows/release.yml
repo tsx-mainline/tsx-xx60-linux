@@ -529,6 +529,8 @@ jobs:
           TSX_SIGNING_KEY: ${{ secrets.TSX_APORTS_PRIVKEY }}
         run: sh src/tools/release/sign-sums.sh release/out/SHA256SUMS src/rootfs/overlay/etc/apk/keys/tsx-mainline-*.rsa.pub
 
+      # A test build (a tag with "_pre", for example v1.2.3_pre20270101) is a
+      # pre-release, so it never becomes the latest release.
       - name: attach the build to the GitHub release for this tag
         if: github.event_name == 'push'
         env:
@@ -537,7 +539,9 @@ jobs:
         run: |
           set -eu
           TAG=${{ github.ref_name }}
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "$TAG" --generate-notes
+          PRE=
+          case $TAG in *_pre*) PRE=--prerelease ;; esac
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "$TAG" --generate-notes $PRE
           gh release upload "$TAG" release/out/* --clobber
 
       # Images only: the release must exist. Keep every SHA256SUMS line of
