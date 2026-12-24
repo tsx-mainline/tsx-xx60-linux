@@ -373,7 +373,9 @@ The rescue has no fixed password. It uses the panel login from `/data`, so your 
 
 ### Network requirements
 
-The host opens every connection of the install. The panel never opens a connection to the host. The install works on a network that drops new connections from the panel, for example an IoT VLAN, if the host can reach port 22 of the panel.
+The host opens every connection of the install. The panel opens no connection to the host. The install works on a network that drops new connections from the panel, for example an IoT VLAN, if the host can reach port 22 of the panel.
+
+There is one exception. With `--uart yes --sshshell FILE`, the panel downloads two files from the host over HTTP, on TCP port 8079 of the host (see "Root over the Crestron sshd"). The network must let the panel open that connection for this one run.
 
 | Stage | Connection | What goes over it |
 |---|---|---|
