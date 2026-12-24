@@ -8,6 +8,7 @@
 #     pass `bash -n`
 #   - every *.py file must byte-compile
 #   - the host installer drivers must support --help
+#   - COMMON_REF must hold one release tag of tsx-linux-common
 # The script skips work/ (old per-session reports, not part of the shipped tree).
 # It runs in docker as the calling user (-u "$(id -u):$(id -g)"). The calling
 # user then owns any file that the script leaves behind, and root does not.
@@ -67,6 +68,12 @@ echo "== board files of the rootfs overlay =="
 for f in rootfs/overlay/etc/init.d/*; do
 	[ -x "$f" ] || { echo "FAIL: $f is not executable"; fail=1; }
 done
+
+echo "== COMMON_REF =="
+# one line that is not a comment, and it is a release tag of tsx-linux-common
+ref=$(grep -v -e '^#' -e '^$' COMMON_REF 2>/dev/null)
+printf '%s\n' "$ref" | grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?' \
+	|| { echo "FAIL: COMMON_REF must hold one release tag of tsx-linux-common (got '$ref')"; fail=1; }
 
 [ $fail -eq 0 ] && echo "lint OK" || echo "lint FAILED"
 exit $fail

@@ -1111,7 +1111,10 @@ no copy of a board file.
 
 `rootfs/tests/common/run.sh` runs all of them. `TSX_COMMON` names the tsx-linux-common checkout. The
 default is the folder `tsx-linux-common` next to this repository. A test stops with exit code 2 when
-it finds no checkout. `TSX_TEST_LOGDIR` names the folder for the logs. The tests need `busybox`,
+it finds no checkout. The file `COMMON_REF` at the top of this repository holds the tag of
+tsx-linux-common that CI tests with. Get the same tag for a local run:
+`git clone -b <tag> https://github.com/tsx-mainline/tsx-linux-common ../tsx-linux-common`. One time
+each week, CI also tests with the `main` branch of tsx-linux-common. `TSX_TEST_LOGDIR` names the folder for the logs. The tests need `busybox`,
 `jq` and `python3`.
 
 `rootfs/tests/common/lib.sh` finds the checkout and sets `TSX_BOARD_CONF` and `TSX_BOARD_BIN` for the

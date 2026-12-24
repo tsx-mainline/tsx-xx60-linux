@@ -341,7 +341,7 @@ The install config file is not `panel.conf`. The installer puts `panel.conf` ont
 
 ### Panel configuration
 
-The installer builds `/data/tsx/panel.conf` after it arms the rescue and before it looks for the rescue. The file holds the panel name, the Home Assistant URL and login, the time zone, voice, MQTT, a root password hash and an SSH key. See [rootfs.md](rootfs.md) "Panel configuration" and `installer/panel.conf.example`. The installer builds and checks the file with the `tsx-config` script of tsx-linux-common. Give the top of a checkout of that repository with `--common DIR` (or `TSX_COMMON`). The default is the folder `tsx-linux-common` next to this repository. You can answer in three ways:
+The installer builds `/data/tsx/panel.conf` after it arms the rescue and before it looks for the rescue. The file holds the panel name, the Home Assistant URL and login, the time zone, voice, MQTT, a root password hash and an SSH key. See [rootfs.md](rootfs.md) "Panel configuration" and `installer/panel.conf.example`. The installer builds and checks the file with the `tsx-config` script of tsx-linux-common. Give the top of a checkout of that repository with `--common DIR` (or `TSX_COMMON`). The default is the folder `tsx-linux-common` next to this repository. The file `COMMON_REF` at the top of this repository holds the tag of tsx-linux-common that the installer tests run with. Use that tag: `git clone -b <tag> https://github.com/tsx-mainline/tsx-linux-common ../tsx-linux-common`. You can answer in three ways:
 
 | Mode | Behavior |
 |---|---|

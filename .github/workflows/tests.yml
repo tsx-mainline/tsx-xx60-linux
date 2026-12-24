@@ -1,7 +1,12 @@
 name: tests
+# A push and a pull request test with the tsx-linux-common tag of COMMON_REF.
+# The run of each Monday tests with the main branch of tsx-linux-common, so a
+# change there that breaks this board shows before the tag moves.
 on:
   push:
   pull_request:
+  schedule:
+    - cron: "23 5 * * 1"
 
 jobs:
   lint:
@@ -36,10 +41,19 @@ jobs:
       TSX_COMMON: ${{ github.workspace }}/tsx-linux-common
     steps:
       - uses: actions/checkout@v4
-      - name: check out tsx-linux-common
+      - name: read COMMON_REF
+        id: common
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          ref=$(grep -v -e '^#' -e '^$' COMMON_REF)
+          [ "$EVENT" != schedule ] || ref=main
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+      - name: check out tsx-linux-common ${{ steps.common.outputs.ref }}
         uses: actions/checkout@v4
         with:
           repository: tsx-mainline/tsx-linux-common
+          ref: ${{ steps.common.outputs.ref }}
           path: tsx-linux-common
       # gawk: test-tsx-tfa.sh checks the CRC with the awk of the host, and mawk (the
       # awk of the runner) cannot. u-boot-tools: mkimage for test-aml-dt.sh.
@@ -185,10 +199,19 @@ jobs:
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
-      - name: check out tsx-linux-common
+      - name: read COMMON_REF
+        id: common
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          ref=$(grep -v -e '^#' -e '^$' COMMON_REF)
+          [ "$EVENT" != schedule ] || ref=main
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+      - name: check out tsx-linux-common ${{ steps.common.outputs.ref }}
         uses: actions/checkout@v4
         with:
           repository: tsx-mainline/tsx-linux-common
+          ref: ${{ steps.common.outputs.ref }}
           path: tsx-linux-common
       - name: install the tools of the tests
         run: |
