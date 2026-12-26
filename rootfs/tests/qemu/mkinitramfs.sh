@@ -28,7 +28,15 @@ apk add -q --root $R --initdb --no-cache --keys-dir /etc/apk/keys \
 O=$ROOTFS/overlay
 install -D -m 644 $O/etc/asound.conf $R/etc/asound.conf
 install -D -m 644 $O/etc/tsx/audio.conf $R/etc/tsx/audio.conf
-install -D -m 644 $COMMON/ha/etc/tsx/voice.conf $R/etc/tsx/voice.conf
+# tsx-linux-common with split settings files: the defaults file, the loader of
+# the voice scripts and a user file with no changes. Older: one full file.
+if [ -f $COMMON/ha/usr/local/share/tsx/defaults/voice.conf ]; then
+	install -D -m 644 $COMMON/ha/usr/local/share/tsx/defaults/voice.conf $R/usr/local/share/tsx/defaults/voice.conf
+	install -D -m 644 $COMMON/base/usr/local/lib/tsx/conf.sh $R/usr/local/lib/tsx/conf.sh
+	: > $R/etc/tsx/voice.conf
+else
+	install -D -m 644 $COMMON/ha/etc/tsx/voice.conf $R/etc/tsx/voice.conf
+fi
 install -D -m 755 $COMMON/ha/etc/init.d/tsx-voice $R/etc/init.d/tsx-voice
 install -D -m 755 $O/usr/local/bin/tsx-audio $R/usr/local/bin/tsx-audio
 for f in tsx-voice tsx-voice-hook tsx-voice-run; do install -D -m 755 $COMMON/ha/usr/local/bin/$f $R/usr/local/bin/$f; done

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Host test of tsx-buttons (tsx-linux-common) with the real xx60 board layer
-# (rootfs/overlay/etc/tsx/buttons-board.conf) and the buttons.conf template of
+# (rootfs/overlay/etc/tsx/buttons-board.conf) and the buttons.conf of
 # tsx-linux-common. The five front keys have these jobs and no other:
 #  - Each press fires the Home Assistant event and writes the "last" line.
 #  - Home Assistant sets the key LEDs and the screen-off level.
@@ -32,7 +32,7 @@ done
 	|| fail "the LED names of the board layer"
 [ "$(sed -n 's/^SLIDE_STEP=//p' "$XX60_BUTTONS")" = 0 ] || fail "SLIDE_STEP of the board layer is not 0"
 grep -q '^on ' "$XX60_BUTTONS" && fail "the board layer binds an action"
-grep -q '^button \|^on ' "$(P etc/tsx/buttons.conf)" && fail "the template of buttons.conf has a key or an action"
+grep -q '^button \|^on ' "$BUTTONS_FULL" && fail "the template of buttons.conf has a key or an action"
 ok "five keys KEY_F13 to KEY_F17 with led=1 to 5, LEDs tsx:keypad and tsx:key1 to 5, SLIDE_STEP=0, no action"
 
 gcc -O2 -Wall -o $T/tsx-buttons "$COMMON/buttons/src/tsx-buttons.c"
@@ -62,7 +62,7 @@ sleep 0.3
 env PATH=$T/bin:$PATH TSX_INPUT_DIR=$T/input TSX_LED_DIR=$T/leds TSX_BACKLIGHT_DIR=$T/bl TSX_RUN_DIR=$T/run \
 	TSX_IDLED_STATE=$T/idled.state TSX_HOSTNAME=testpanel TSX_ORIENTATION_FILE=$T/orientation \
 	TSX_BUTTONS_BOARD_CONF="$XX60_BUTTONS" TSX_PANEL_BOARD_CONF="$XX60_PANEL_BOARD" \
-	$T/tsx-buttons -c "$(P etc/tsx/buttons.conf)" -v 2>$T/buttons.log & BPID=$!; PIDS="$PIDS $BPID"
+	$T/tsx-buttons -c "$BUTTONS_USER" -v 2>$T/buttons.log & BPID=$!; PIDS="$PIDS $BPID"
 exec 7<>$T/input/event0
 exec 8<>$T/run/overlay.ctl
 key() { python3 -c 'import struct,sys,time; t=time.time(); sys.stdout.buffer.write(struct.pack("llHHi",int(t),0,1,int(sys.argv[1]),int(sys.argv[2]))+struct.pack("llHHi",int(t),0,0,0,0))' "$@" >&7; }

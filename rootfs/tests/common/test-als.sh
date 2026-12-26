@@ -13,7 +13,7 @@ ln -s "$XX60/rootfs/overlay/usr/local/sbin/tsx-als" "$O/usr/local/sbin/tsx-als"
 ln -s "$XX60/rootfs/overlay/etc/tsx/als.conf" "$O/etc/tsx/als.conf"
 ln -s "$(P usr/local/sbin/tsx-mqtt)" "$O/usr/local/sbin/tsx-mqtt"
 ln -s "$(P usr/local/sbin/tsx-panelctl)" "$O/usr/local/sbin/tsx-panelctl"
-ln -s "$(P etc/kiosk.conf)" "$O/etc/kiosk.conf"
+ln -s "$KIOSK_USER" "$O/etc/kiosk.conf"
 ALS=$O/usr/local/sbin/tsx-als
 mkdir -p "$T/iio/iio:device0" "$T/bl/mp3309c" "$T/run" "$T/bin"
 printf '#!/bin/sh\n:\n' > "$T/bin/usleep"; chmod +x "$T/bin/usleep"

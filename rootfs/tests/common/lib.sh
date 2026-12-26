@@ -16,8 +16,16 @@
 #   TSX_BOARD_BIN   tsx-board of tsx-linux-common
 #   XX60_PANEL_BOARD  the xx60 panel-board.conf
 #   XX60_BUTTONS    the xx60 key definitions (buttons-board.conf of the xx60 overlay, the
-#                   board layer of tsx-buttons. buttons.conf is the template of
-#                   tsx-linux-common, and P etc/tsx/buttons.conf finds it)
+#                   board layer of tsx-buttons)
+#   SPLIT           1 when the checkout has the split settings files: package
+#                   defaults in usr/local/share/tsx/defaults and a user file
+#                   in /etc with only the changed keys. Empty when the checkout
+#                   has one full file in /etc
+#   KIOSK_USER, BUTTONS_USER
+#                   the user file of kiosk.conf and buttons.conf that a test
+#                   gives to a program. With SPLIT it is /dev/null (no changes)
+#   KIOSK_FULL, BUTTONS_FULL
+#                   the file of tsx-linux-common with all keys and comments
 #   XX60_HW         tsx-hw of the xx60, the writer of /run/tsx/hw.conf
 #   XX60_LIB        tsx-lib.sh of the rescue system, which the board file needs there
 #   XX60_ESPHOME_D, XX60_CONFIG_D, XX60_SETUP_D
@@ -38,6 +46,22 @@ COMMON=$(cd "$COMMON" && pwd)
 TSX_ROOT=$COMMON
 export TSX_ROOT
 . "$COMMON/tests/lib/paths.sh"
+SPLIT=
+if command -v defaults_dir >/dev/null 2>&1; then
+	SPLIT=1
+	# the programs take the package defaults from here, and the loader of the
+	# shell scripts (a test can run a script through a link)
+	TSX_DEFAULTS_DIR=$(defaults_dir)
+	TSX_CONF_SH=$(P usr/local/lib/tsx/conf.sh)
+	export TSX_DEFAULTS_DIR TSX_CONF_SH
+	KIOSK_USER=/dev/null BUTTONS_USER=/dev/null
+	KIOSK_FULL=$(P usr/local/share/tsx/defaults/kiosk.conf)
+	BUTTONS_FULL=$(P usr/local/share/tsx/defaults/buttons.conf)
+else
+	KIOSK_FULL=$(P etc/kiosk.conf)
+	BUTTONS_FULL=$(P etc/tsx/buttons.conf)
+	KIOSK_USER=$KIOSK_FULL BUTTONS_USER=$BUTTONS_FULL
+fi
 TSX_BOARD_CONF=$XX60/rootfs/overlay/usr/local/lib/tsx/board.sh
 TSX_BOARD_BIN=$COMMON/base/usr/local/bin/tsx-board
 XX60_PANEL_BOARD=$XX60/rootfs/overlay/etc/tsx/panel-board.conf

@@ -83,7 +83,8 @@ assert blocks[0].shape == (1024, 1) and blocks[0].dtype == np.float32 and abs(pk
 PY
 
 echo "--- tsx-voice-run command line"
-sed -e 's|^STATE_DIR=.*|STATE_DIR=/tmp/lva|' -e 's|^WAKE=.*|WAKE=ptt|' /etc/tsx/voice.conf > /tmp/voice.conf
+# voice.conf can be short: the last line of a key wins, so append
+{ cat /etc/tsx/voice.conf; printf '\nSTATE_DIR=/tmp/lva\nWAKE=ptt\n'; } > /tmp/voice.conf
 CMD=$(tsx-voice-run --print); echo "$CMD"
 check "tsx-voice-run: ptt mode, mic PCM, ALSA outputs, state dir" sh -c 'echo "$0" | grep -q "TSX_VOICE_WAKE=ptt" && echo "$0" | grep -q -- "--audio-output-device alsa/speaker" && echo "$0" | grep -q -- "--music-output-device alsa/media" && echo "$0" | grep -q -- "--preferences-file /tmp/lva/preferences.json"' "$CMD"
 check "init script start_pre sources (sh -n)" sh -n /etc/init.d/tsx-voice

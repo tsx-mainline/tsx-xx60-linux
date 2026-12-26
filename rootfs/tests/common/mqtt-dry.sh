@@ -29,7 +29,7 @@ printf 'NODE_ID=tsx-kiosk\nDEVICE_NAME=TSX test\n' > "$T/mqtt.conf"
 printf '%s\n' 'tsx/tsx-kiosk/key_leds/brightness/set 40' 'tsx/tsx-kiosk/key_leds/set OFF' \
 	'tsx/tsx-kiosk/screen/set OFF' 'tsx/tsx-kiosk/backlight/set 30' 'tsx/tsx-kiosk/backlight/set 0' 'tsx/tsx-kiosk/backlight/set 12' |
 PATH=$T/bin:$PATH TSX_MQTT_DRY=1 TSX_MQTT_CONF=$T/mqtt.conf TSX_RUN_DIR=$T/run TSX_IDLED_STATE=$T/idled \
-	TSX_BUTTONS_CONF=$(P etc/tsx/buttons.conf) TSX_BUTTONS_BOARD_CONF=$XX60_BUTTONS TSX_KIOSK_CONF=$(P etc/kiosk.conf) \
+	TSX_BUTTONS_CONF=$BUTTONS_USER TSX_BUTTONS_BOARD_CONF=$XX60_BUTTONS TSX_KIOSK_CONF=$KIOSK_USER \
 	TSX_PANEL_BOARD_CONF=$XX60_PANEL_BOARD TSX_BACKLIGHT_DIR=$T/bl \
 	TSX_MQTT_PREV_KEY="power short 11:59:00" sh "$(P usr/local/sbin/tsx-mqtt)" > "$T/out" 2>&1
 fail=0
@@ -82,7 +82,7 @@ grep -qE 'emmc' "$T/out" && { echo "FAIL: eMMC entities announced without emmc.s
 # entity is announced. The stub of tsx-panelctl then says no key LEDs, and the topic of the light is cleared
 mkdir -p "$T/bin-nokeys"; printf '#!/bin/sh\ncase "$1" in has) exit 1;; esac\n' > "$T/bin-nokeys/tsx-panelctl"; chmod +x "$T/bin-nokeys/tsx-panelctl"
 PATH=$T/bin-nokeys:$PATH TSX_MQTT_DRY=1 TSX_MQTT_CONF=$T/mqtt.conf TSX_RUN_DIR=$T/run TSX_IDLED_STATE=$T/idled \
-	TSX_BUTTONS_CONF=$(P etc/tsx/buttons.conf) TSX_BUTTONS_BOARD_CONF=$T/none TSX_KIOSK_CONF=$(P etc/kiosk.conf) \
+	TSX_BUTTONS_CONF=$BUTTONS_USER TSX_BUTTONS_BOARD_CONF=$T/none TSX_KIOSK_CONF=$KIOSK_USER \
 	TSX_PANEL_BOARD_CONF=$XX60_PANEL_BOARD TSX_BACKLIGHT_DIR=$T/bl \
 	sh "$(P usr/local/sbin/tsx-mqtt)" < /dev/null > "$T/outnokeys" 2>&1
 grep -qx 'PUB (retained) homeassistant/light/tsx-kiosk/key_leds/config ' "$T/outnokeys" || { echo "FAIL: no board layer: the key LED entity is not cleared"; fail=1; }
