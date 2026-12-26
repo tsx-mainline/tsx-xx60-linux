@@ -13,6 +13,8 @@
 #   2. the readback (tsx_write_verify, tsx_read_sha) shows live progress lines
 #      and the bar file of the rescue screen, and sets the state of the screen
 #   3. the ledstock line, the end line of the installer and the root login note
+#   4. KIOSK_URL of kiosk-url.txt goes into a full, a short or a missing
+#      kiosk.conf (the lines of the script run on a plain folder)
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 LIB="$HERE/lib/tsx-rescue.sh"
@@ -179,6 +181,29 @@ if [ -n "$TSX_CONFIG_BIN" ] && TSX_CONF="$W/pc.conf" "$TSX_CONFIG_BIN" get ROOT_
 else
 	echo "  SKIPPED: no tsx-config for the root login note (set TSX_COMMON)"
 fi
+
+echo "== 4. tsx-rescue-install: KIOSK_URL in the new root"
+STEP=$(sed -n '/^if \[ -f "\$B\/kiosk-url.txt" \]/,/^fi$/p' "$HERE/steps/tsx-rescue-install")
+[ -n "$STEP" ] && ok "the KIOSK_URL lines of tsx-rescue-install are in the test" || bad "cannot cut the KIOSK_URL lines"
+URL='https://ha.example.org/lovelace/0?a=1&b=2|3'
+printf '%s\n' "$URL" > "$B/kiosk-url.txt"
+kurl() {  # MNT: run the lines on the root folder MNT
+	B=$B MNT=$1 busybox sh -euc 'say() { echo "$*"; }
+'"$STEP" 2>&1
+}
+for c in full short defaults console; do mkdir -p "$W/k-$c/etc"; done
+printf 'KIOSK_URL=""\nBLANK_TIMEOUT=60\n' > "$W/k-full/etc/kiosk.conf"
+printf '# kiosk.conf: your changes\nBLANK_TIMEOUT=60' > "$W/k-short/etc/kiosk.conf"   # no newline at the end
+mkdir -p "$W/k-defaults/usr/local/share/tsx/defaults"; echo 'KIOSK_URL=""' > "$W/k-defaults/usr/local/share/tsx/defaults/kiosk.conf"
+chmod 600 "$W/k-short/etc/kiosk.conf"
+for c in full short defaults; do
+	OUT=$(kurl "$W/k-$c")
+	[ "$(grep '^KIOSK_URL=' "$W/k-$c/etc/kiosk.conf" 2>/dev/null)" = "KIOSK_URL=\"$URL\"" ] && ok "$c: one KIOSK_URL line with the URL" || bad "$c: $(cat "$W/k-$c/etc/kiosk.conf" 2>/dev/null): $OUT"
+done
+grep -qx 'BLANK_TIMEOUT=60' "$W/k-short/etc/kiosk.conf" && [ "$(stat -c %a "$W/k-short/etc/kiosk.conf")" = 600 ] \
+	&& ok "short: the other line and the mode stay" || bad "short: $(stat -c %a "$W/k-short/etc/kiosk.conf") $(cat "$W/k-short/etc/kiosk.conf")"
+OUT=$(kurl "$W/k-console")
+[ ! -e "$W/k-console/etc/kiosk.conf" ] && case "$OUT" in *"WARNING: the new root has no kiosk"*) ok "console: a warning, no kiosk.conf";; *) bad "console: $OUT";; esac || bad "console: a kiosk.conf was made"
 
 echo "== $N ok, $F failed"
 [ $F = 0 ] && echo PASS test-install-messages || echo FAIL test-install-messages

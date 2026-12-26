@@ -412,9 +412,22 @@ elif grep -q '^source=not-needed' "$B/psr/SOURCE" 2>/dev/null; then
 else
 	say "  psr: no Bluetooth PSR file in the bundle (non-fatal: Bluetooth loads only its address)"
 fi
-if [ -f "$B/kiosk-url.txt" ] && [ -f "$MNT/etc/kiosk.conf" ]; then
+# kiosk.conf can be short or absent (the defaults file then shows that the root
+# has a kiosk). Remove the old line and append the new one.
+if [ -f "$B/kiosk-url.txt" ]; then
 	URL=$(head -n 1 "$B/kiosk-url.txt")
-	sed -i "s|^KIOSK_URL=.*|KIOSK_URL=\"$URL\"|" "$MNT/etc/kiosk.conf" && say "  KIOSK_URL set: $URL"
+	KC=$MNT/etc/kiosk.conf
+	if [ -f "$KC" ] || [ -f "$MNT/usr/local/share/tsx/defaults/kiosk.conf" ]; then
+		if { [ ! -f "$KC" ] || awk '!/^KIOSK_URL=/' "$KC"; } > "$KC.new" \
+			&& printf 'KIOSK_URL="%s"\n' "$URL" >> "$KC.new" && cat "$KC.new" > "$KC"; then
+			say "  KIOSK_URL set: $URL"
+		else
+			say "  WARNING: cannot write $KC: KIOSK_URL is not set"
+		fi
+		rm -f "$KC.new"
+	else
+		say "  WARNING: the new root has no kiosk: KIOSK_URL is not set"
+	fi
 fi
 sync; umount "$MNT"
 

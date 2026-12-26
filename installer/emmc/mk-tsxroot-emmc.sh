@@ -93,7 +93,18 @@ docker run --rm --platform linux/amd64 -e TSX_KIOSK_URL="$URL" -v "$TARDIR:/src:
 	grep -q 'LABEL=tsxdata' etc/fstab || echo 'LABEL=tsxdata   /data           ext4    rw,noatime,nofail         0      0' >> etc/fstab
 	for d in data media/bootfat var/log var/lib/tsx root home; do mkdir -p \"\$d\"; done
 	[ ! -e etc/init.d/tsx-sendspin ] || mkdir -p var/lib/sendspin   # ha profile only
-	[ -n \"\$TSX_KIOSK_URL\" ] && [ -f etc/kiosk.conf ] && sed -i \"s|^KIOSK_URL=.*|KIOSK_URL=\\\"\$TSX_KIOSK_URL\\\"|\" etc/kiosk.conf
+	# kiosk.conf can be short or absent (the defaults file then shows that the
+	# root has a kiosk). Remove the old line and append the new one.
+	if [ -n \"\$TSX_KIOSK_URL\" ]; then
+		if [ -f etc/kiosk.conf ] || [ -f usr/local/share/tsx/defaults/kiosk.conf ]; then
+			touch etc/kiosk.conf
+			awk '!/^KIOSK_URL=/' etc/kiosk.conf > /tmp/kiosk.conf
+			printf 'KIOSK_URL=\"%s\"\n' \"\$TSX_KIOSK_URL\" >> /tmp/kiosk.conf
+			cat /tmp/kiosk.conf > etc/kiosk.conf
+		else
+			echo 'mk-tsxroot-emmc.sh: WARNING: the root has no kiosk: KIOSK_URL is not set' >&2
+		fi
+	fi
 	{ echo 'root=emmc'; echo 'built=(host, mk-tsxroot-emmc.sh $BUILDTS)'; echo 'source_tar_sha256=$TARSHA'; echo 'kernel_modules_ver=$MVER'; echo 'kernel_flavor=$FLAVOR'; } > etc/tsx/emmc-root.info
 	# Size the WORKING image to the content, not to the partition. mke2fs picks
 	# the journal, inode table and flex_bg in proportion to the size it is TOLD.

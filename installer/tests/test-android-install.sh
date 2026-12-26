@@ -53,13 +53,20 @@ done
 mkdir -p "$W/stick"
 truncate -s 16M "$W/p2.ext4"; mkfs.ext4 -q -F -L tsxroot "$W/p2.ext4"; P2SHA=$(sha256sum < "$W/p2.ext4" | cut -d" " -f1)   # stand-in for out/rootfs-p2.ext4
 TOKEN=$W/token.txt; echo "eyJ0ZXN0IjoxfQ.token" > "$TOKEN"
+# a second stick: the root has a short kiosk.conf, and the URL has & and |
+SHORTURL='https://ha.test/lovelace/0?a=1&b=2|3'
+cp -a "$W/fr" "$W/fr-short"; printf '# kiosk.conf: your changes\n' > "$W/fr-short/etc/kiosk.conf"
+tar -C "$W/fr-short" -czf "$W/rootfs-short.tar.gz" .
+mkdir -p "$W/stick-short"
+"$INSTALLER_DIR/payload/mkpayload" --out "$W/stick-short" --rootfs "$W/rootfs-short.tar.gz" --bootimg-tsw1060 "$W/tsxboot.img" \
+	--rescue-tsw1060 "$W/rescue.img" --rootfs-p2 "$W/p2.ext4" --url "$SHORTURL" --token-file "$TOKEN" >/dev/null 2>&1
 "$INSTALLER_DIR/payload/mkpayload" --out "$W/stick" --rootfs "$W/rootfs.tar.gz" --bootimg-tsw1060 "$W/tsxboot.img" \
 	--rescue-tsw1060 "$W/rescue.img" --rootfs-p2 "$W/p2.ext4" --url https://ha.test/lovelace/0 --token-file "$TOKEN" 2>&1 | sed 's/^/  host: /'
 
 . "$(dirname "$0")/../../ci/loopcheck.sh"; loop_mark "$W/loops0"
 rc=0
 docker run --rm --privileged --platform linux/amd64 -v "$INSTALLER_DIR:/installer:ro" -v "$ROOTFS_DIR:/rootfs:ro" -v "$W:/w" \
-	-e P2SHA="$P2SHA" alpine:3.24 sh -euc '
+	-e P2SHA="$P2SHA" -e SHORTURL="$SHORTURL" alpine:3.24 sh -euc '
 apk add -q --no-cache sfdisk e2fsprogs e2fsprogs-extra dosfstools blkid util-linux-misc losetup u-boot-tools bash python3 mtools coreutils >/dev/null
 for i in $(seq 0 63); do [ -b /dev/loop$i ] || mknod /dev/loop$i b 7 $i; done
 truncate -s $((7774208 * 512)) /w/disk.img
@@ -128,6 +135,7 @@ truncate -s $SZ $R
 $AI install --direct-p5 --yes --no-reboot > /tmp/d1.txt 2>&1 && fail "--direct-p5 accepted" || { grep -q "was removed" /tmp/d1.txt && ok "--direct-p5 refused"; }
 [ "$(dd if=$L bs=1M count=8 2>/dev/null | sha256sum)" = "$H0" ] && ok "refusal wrote nothing"
 
+umount /mnt/sdcard   # stage 2 formats p5 and refuses a mounted one
 echo "== 3. stage-2 order written directly (e.g. by a network deploy tool), not by tsx-android-install.sh"
 mkdir -p /share; cp /installer/android/tsx-lib.sh /rootfs/install.sh /rootfs/tsx-disk.sh /share/
 echo "rootfstype=ramfs init=/init console=ttyAML0" > /tmp/cmdline
@@ -146,6 +154,14 @@ umount /mnt/r
 mount -o ro /dev/${n}p1 /mnt/p1; [ -f /mnt/p1/tsxinst.done ] && [ ! -f /mnt/p1/tsxinst.cfg ] && ok "p1:tsxinst.cfg consumed (tsxinst.done)"; umount /mnt/p1
 ls -d /mnt/media_rw/udisk0/tsx-install/backup/*-mainline >/dev/null && ls /mnt/media_rw/udisk0/tsx-install/log/*autoinstall.log >/dev/null && ok "stage 2 backup + log on the stick"
 [ "$($FP -n switch_bootmode)" = "${STOCK_SW}if itest \${boot_retry} -lt 6; then run tsx_boot; fi" ] && ok "hook installed by stage 2 (fallback variant)"
+
+echo "== 3b. the same stage 2 with a short kiosk.conf in the root"
+cp -r /w/stick-short/. /mnt/media_rw/udisk0/; echo armed > /mnt/media_rw/udisk0/tsx-install/GO
+$AUTO > /tmp/s2b.txt 2>&1 || { cat /tmp/run/tsx-autoinstall.log; fail "stage 2, short kiosk.conf"; }
+mount -o ro /dev/${n}p5 /mnt/r
+[ "$(grep "^KIOSK_URL=" /mnt/r/etc/kiosk.conf)" = "KIOSK_URL=\"$SHORTURL\"" ] && ok "one KIOSK_URL line with the URL from the stick" || fail "KIOSK_URL: $(cat /mnt/r/etc/kiosk.conf)"
+umount /mnt/r
+cp -r /w/stick/. /mnt/media_rw/udisk0/; sync
 
 echo "== 4. stage 2 with no trigger does nothing"
 P5H=$(dd if=/dev/${n}p5 bs=1M count=4 2>/dev/null | sha256sum)

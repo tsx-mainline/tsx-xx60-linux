@@ -33,9 +33,13 @@ ttyAMA0::respawn:/sbin/getty -L 115200 ttyAMA0 vt100
 ::shutdown:/sbin/openrc shutdown
 I
 	# the test kiosk.conf starts from the one in the image (the tsx-kiosk package owns it)
-	debugfs -R 'cat /etc/kiosk.conf' "$W/disk.raw" 2>/dev/null \
-		| sed -e "s|^BLANK_TIMEOUT=.*|BLANK_TIMEOUT=${BLANK_TIMEOUT:-600}|" -e "s|^KIOSK_URL=.*|KIOSK_URL=\"${KIOSK_URL:-https://ha.example.org}\"|" > "$W/kiosk.conf"
-	[ -s "$W/kiosk.conf" ] || { echo "no /etc/kiosk.conf in $HERE/out/rootfs.ext4 (build the kiosk or ha profile)" >&2; exit 1; }
+	# kiosk.conf can be short or absent (the defaults file then shows that the
+	# image has a kiosk): remove the two old lines and append the new ones
+	has() { debugfs -R "stat $1" "$W/disk.raw" 2>/dev/null | grep '^Inode:' >/dev/null; }
+	has /etc/kiosk.conf || has /usr/local/share/tsx/defaults/kiosk.conf \
+		|| { echo "no kiosk.conf in $HERE/out/rootfs.ext4 (build the kiosk or ha profile)" >&2; exit 1; }
+	{ debugfs -R 'cat /etc/kiosk.conf' "$W/disk.raw" 2>/dev/null | awk '!/^(BLANK_TIMEOUT|KIOSK_URL)=/'
+	  printf 'BLANK_TIMEOUT=%s\nKIOSK_URL="%s"\n' "${BLANK_TIMEOUT:-600}" "${KIOSK_URL:-https://ha.example.org}"; } > "$W/kiosk.conf"
 	[ -n "${KIOSK_EXTRA:-}" ] && printf '%s\n' "$KIOSK_EXTRA" >> "$W/kiosk.conf"
 	debugfs -w "$W/disk.raw" -f - >/dev/null <<D
 rm /etc/inittab

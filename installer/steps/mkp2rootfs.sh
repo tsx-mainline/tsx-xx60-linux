@@ -43,7 +43,16 @@ dbg "mkdir /data" || true; dbg "mkdir /media/bootfat" || true
 put "$ROOTFS_DIR/overlay/usr/local/sbin/tsx-boot-ok" /usr/local/sbin/tsx-boot-ok 0100755
 put "$ROOTFS_DIR/overlay/etc/tsx/uboot-env.conf" /etc/tsx/uboot-env.conf 0100644
 if [ -n "$URL" ]; then
-	debugfs -R "cat /etc/kiosk.conf" "$W/p2.ext4" 2>/dev/null | sed "s|^KIOSK_URL=.*|KIOSK_URL=\"$URL\"|" > "$W/kiosk.conf"; put "$W/kiosk.conf" /etc/kiosk.conf 0100644
+	# kiosk.conf can be short or absent (the defaults file then shows that the
+	# root has a kiosk). Remove the old line and append the new one.
+	has() { debugfs -R "stat $1" "$W/p2.ext4" 2>/dev/null | grep '^Inode:' >/dev/null; }
+	if has /etc/kiosk.conf || has /usr/local/share/tsx/defaults/kiosk.conf; then
+		{ debugfs -R "cat /etc/kiosk.conf" "$W/p2.ext4" 2>/dev/null | awk '!/^KIOSK_URL=/'; printf 'KIOSK_URL="%s"\n' "$URL"; } > "$W/kiosk.conf"
+		put "$W/kiosk.conf" /etc/kiosk.conf 0100644
+		debugfs -R "cat /etc/kiosk.conf" "$W/p2.ext4" 2>/dev/null | grep -xF "KIOSK_URL=\"$URL\"" >/dev/null || { echo "ERROR: cannot set KIOSK_URL" >&2; exit 1; }
+	else
+		echo "WARNING: the root has no kiosk: KIOSK_URL is not set" >&2
+	fi
 fi
 [ -n "$TOKEN" ] && put "$TOKEN" /var/lib/kiosk/pending-token 0100600
 if [ -n "$CONF" ]; then dbg "mkdir /etc/tsx" || true; put "$CONF" /etc/tsx/panel.conf.seed 0100600; fi

@@ -123,7 +123,15 @@ say "rootfs extracted, sha256 OK"
 R=/mnt/tsxroot
 kver=$(uname -r)
 [ -d "$R/lib/modules/$kver" ] || say "WARNING: rootfs has no modules for the running kernel $kver ($(ls $R/lib/modules 2>/dev/null | tr '\n' ' ')). touch/backlight/lima modules will not load"
-[ -n "$URL" ] && sed -i "s|^KIOSK_URL=.*|KIOSK_URL=\"$URL\"|" $R/etc/kiosk.conf
+# kiosk.conf can be short or absent (the defaults file then shows that the root
+# has a kiosk). Remove the old line and append the new one.
+if [ -n "$URL" ]; then
+	KC=$R/etc/kiosk.conf
+	[ -f "$KC" ] || [ -f "$R/usr/local/share/tsx/defaults/kiosk.conf" ] || die "cannot set KIOSK_URL: the rootfs has no kiosk"
+	{ [ ! -f "$KC" ] || awk '!/^KIOSK_URL=/' "$KC"; } > "$KC.new" \
+		&& printf 'KIOSK_URL="%s"\n' "$URL" >> "$KC.new" && cat "$KC.new" > "$KC" || die "cannot set KIOSK_URL"
+	rm -f "$KC.new"
+fi
 if [ -n "$TOKF" ]; then install -m 600 "$TOKF" $R/var/lib/kiosk/pending-token; chown 0:0 $R/var/lib/kiosk/pending-token; fi
 if [ -n "$CONFF" ]; then
 	mkdir -p $R/etc/tsx

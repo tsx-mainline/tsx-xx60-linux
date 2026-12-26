@@ -20,9 +20,11 @@ shot() { p 'su -s /bin/sh kiosk -c "XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPL
 L=$R/perf-$CFG-log.txt
 t0=$(date +%s)
 echo "=== $CFG: KIOSK_GPU=$GPU EXTRA='$EXTRA' FEAT='$FEAT' CPUFREQ_AWAKE=$GOV $(date)" | tee "$L"
-p "[ -f /etc/kiosk.conf.pre-matrix ] || cp /etc/kiosk.conf /etc/kiosk.conf.pre-matrix
-sed -i -e 's|^KIOSK_GPU=.*|KIOSK_GPU=$GPU|' -e 's|^KIOSK_EXTRA_FLAGS=.*|KIOSK_EXTRA_FLAGS=\"$EXTRA\"|' \
-  -e 's|^KIOSK_DISABLE_FEATURES=.*|KIOSK_DISABLE_FEATURES=\"$FEAT\"|' -e 's|^CPUFREQ_AWAKE=.*|CPUFREQ_AWAKE=$GOV|' /etc/kiosk.conf
+# kiosk.conf can be short or absent: remove the four old lines, append the new ones.
+p "f=/etc/kiosk.conf; [ -f \$f ] || : > \$f
+[ -f \$f.pre-matrix ] || cp \$f \$f.pre-matrix
+{ awk '!/^(KIOSK_GPU|KIOSK_EXTRA_FLAGS|KIOSK_DISABLE_FEATURES|CPUFREQ_AWAKE)=/' \$f
+printf '%s\\n' 'KIOSK_GPU=$GPU' 'KIOSK_EXTRA_FLAGS=\"$EXTRA\"' 'KIOSK_DISABLE_FEATURES=\"$FEAT\"' 'CPUFREQ_AWAKE=$GOV'; } > \$f.new && cat \$f.new > \$f || echo 'ERROR: cannot write kiosk.conf' >&2; rm -f \$f.new
 grep -E '^(KIOSK_GPU|KIOSK_EXTRA_FLAGS|KIOSK_DISABLE_FEATURES|CPUFREQ_AWAKE)=' /etc/kiosk.conf
 rc-service tsx-cpufreq restart >/dev/null 2>&1; [ '$GOV' = off ] && for g in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do echo schedutil > \$g; done
 echo '--- kiosk restart' \$(date +%T) >> /var/log/kiosk.log

@@ -25,7 +25,7 @@ t "tsx-idled runs (no backlight)" "${RUN[@]}" sh -c 'TSX_BACKLIGHT_DIR=/nonexist
 t "brightnessctl evtest kmscube eglinfo" "${RUN[@]}" sh -c 'for b in brightnessctl evtest kmscube eglinfo wlr-randr fw_setenv; do command -v $b >/dev/null || { echo "missing $b"; exit 1; }; done; echo all present'
 t "mesa lima driver" "${RUN[@]}" sh -c 'ls /usr/lib/xorg/modules/dri/lima_dri.so 2>/dev/null || ls /usr/lib/dri/lima_dri.so 2>/dev/null || (ls /usr/lib/gbm /usr/lib/dri 2>/dev/null | grep -i -m3 -e lima -e gallium)'
 t "kernel modules (optional)" "${RUN[@]}" sh -c 'ls /lib/modules 2>/dev/null || echo "none shipped (display, touch, backlight, lima are built in)"'
-t "on-screen keyboard (sway, squeekboard, wvkbd, dbus, grim)" "${RUN[@]}" sh -c 'for b in sway swaymsg squeekboard wvkbd-mobintl dbus-daemon dbus-send grim; do command -v $b >/dev/null || { echo "missing $b"; exit 1; }; done; sway --version; grep "^KIOSK_OSK=\|^OSK_GESTURE=" /etc/kiosk.conf'
+t "on-screen keyboard (sway, squeekboard, wvkbd, dbus, grim)" "${RUN[@]}" sh -c 'for b in sway swaymsg squeekboard wvkbd-mobintl dbus-daemon dbus-send grim; do command -v $b >/dev/null || { echo "missing $b"; exit 1; }; done; sway --version; cat /usr/local/share/tsx/defaults/kiosk.conf /etc/kiosk.conf 2>/dev/null | grep "^KIOSK_OSK=\|^OSK_GESTURE="'
 t "script syntax" "${RUN[@]}" sh -c 'for f in /usr/local/bin/* /usr/local/sbin/tsx-boot-ok /usr/local/sbin/tsx-wait-time /etc/init.d/kiosk /etc/init.d/tsx-*; do sh -n $f || exit 1; done; echo all'
 t "blank cursor theme" "${RUN[@]}" sh -c 'test "$(head -c 4 /usr/share/tsx/cursors/blank/cursors/left_ptr)" = Xcur && stat -c %s /usr/share/tsx/cursors/blank/cursors/left_ptr'
 t "kiosk user groups" "${RUN[@]}" id kiosk

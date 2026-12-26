@@ -5,6 +5,9 @@
 #  - the image is COMPACT: well under the given --bytes partition size and
 #    not truncated to it
 #  - the image is fsck-clean and has the right label, fstab and KIOSK_URL edits
+#  - KIOSK_URL is set with a full kiosk.conf, with a short one (comments only),
+#    and with no user file next to the defaults file. A root without a kiosk
+#    gets no kiosk.conf and a warning
 #  - the manifest fragment carries root_bytes (the size of the image) and
 #    root_partition_min_bytes (the --bytes value)
 # The test needs docker. The script always uses docker, to build for armv7 as
@@ -30,12 +33,14 @@ echo module > "$W/fr/lib/modules/6.1.0-other/kernel/mod.ko"
 dd if=/dev/urandom of="$W/fr/lib/modules/6.1.0-test/kernel/pad.bin" bs=1M count=600 status=none
 printf 'LABEL=tsxroot   /   ext4   rw,noatime   0   1\n' > "$W/fr/etc/fstab"
 printf 'KIOSK_URL=""\n' > "$W/fr/etc/kiosk.conf"
+# & | and \ are special in a sed replacement
+URL='https://ha.example.org/lovelace/0?a=1&b=2|3'
 tar -C "$W/fr" -czf "$W/rootfs.tar.gz" .
 
 BYTES=$((2932 * 1048576))   # ~p8's real size (docs/boot.md eMMC region table)
 echo "== running mk-tsxroot-emmc.sh (--bytes $BYTES, the p8 floor)"
 OUT="$W/root.img"
-if ! "$SUT" --rootfs-tar "$W/rootfs.tar.gz" --modules-ver 6.1.0-test --bytes "$BYTES" --out "$OUT" --flavor stable --url https://ha.example.org/ > "$W/build.log" 2>&1; then
+if ! "$SUT" --rootfs-tar "$W/rootfs.tar.gz" --modules-ver 6.1.0-test --bytes "$BYTES" --out "$OUT" --flavor stable --url "$URL" > "$W/build.log" 2>&1; then
 	fail "mk-tsxroot-emmc.sh exited non-zero"; cat "$W/build.log"
 else
 	ok "mk-tsxroot-emmc.sh exited 0"
@@ -68,7 +73,7 @@ echo "$FSTAB" | grep -q '^LABEL=tsxroot-emmc' && ok "fstab: LABEL=tsxroot-emmc" 
 echo "$FSTAB" | grep -q '/media/bootfat' && ok "fstab: /media/bootfat added" || fail "fstab missing /media/bootfat"
 echo "$FSTAB" | grep -q 'LABEL=tsxdata' && ok "fstab: LABEL=tsxdata added" || fail "fstab missing LABEL=tsxdata"
 KIOSK=$(debugfs -R "cat /etc/kiosk.conf" "$OUT" 2>/dev/null)
-echo "$KIOSK" | grep -q '^KIOSK_URL="https://ha.example.org/"$' && ok "KIOSK_URL set from --url" || fail "KIOSK_URL not set: $KIOSK"
+[ "$(echo "$KIOSK" | grep '^KIOSK_URL=')" = "KIOSK_URL=\"$URL\"" ] && ok "KIOSK_URL set from --url (full file)" || fail "KIOSK_URL not set: $KIOSK"
 MODLIST=$(debugfs -R "ls -l /lib/modules" "$OUT" 2>/dev/null | awk 'NF>=8{print $NF}' | grep -v '^\.\.\?$')
 echo "$MODLIST" | grep -q '6.1.0-test' && ok "kept the requested module tree" || fail "6.1.0-test module tree missing"
 echo "$MODLIST" | grep -q '6.1.0-other' && ok "kept the other flavor's module tree (flavor switch)" || fail "the other flavor's module tree was dropped"
@@ -92,6 +97,32 @@ else
 	fail "no manifest-fragment at $FRAG"
 fi
 [ -f "$OUT.sha256" ] && ok "$OUT.sha256 exists" || fail "$OUT.sha256 missing"
+
+echo "== the short forms of kiosk.conf"
+# small roots: CASE builds one and runs the script on it
+urlcase() {  # NAME: the root is in $W/NAME
+	tar -C "$W/$1" -czf "$W/$1.tar.gz" .
+	"$SUT" --rootfs-tar "$W/$1.tar.gz" --modules-ver 6.1.0-test --bytes "$BYTES" --out "$W/$1.img" --url "$URL" > "$W/$1.log" 2>&1 \
+		|| { fail "$1: mk-tsxroot-emmc.sh exited non-zero"; cat "$W/$1.log"; return 1; }
+}
+for c in short defaults console; do
+	mkdir -p "$W/$c/lib/modules/6.1.0-test" "$W/$c/etc/tsx"
+	echo module > "$W/$c/lib/modules/6.1.0-test/mod.ko"
+	cp "$W/fr/etc/fstab" "$W/$c/etc/fstab"
+done
+printf '# kiosk.conf: your changes\nBLANK_TIMEOUT=60' > "$W/short/etc/kiosk.conf"   # no newline at the end
+mkdir -p "$W/defaults/usr/local/share/tsx/defaults"
+printf 'KIOSK_URL=""\n' > "$W/defaults/usr/local/share/tsx/defaults/kiosk.conf"
+for c in short defaults; do
+	urlcase $c || continue
+	KIOSK=$(debugfs -R "cat /etc/kiosk.conf" "$W/$c.img" 2>/dev/null)
+	[ "$(echo "$KIOSK" | grep '^KIOSK_URL=')" = "KIOSK_URL=\"$URL\"" ] && ok "$c: one KIOSK_URL line with the URL" || fail "$c: KIOSK_URL not set: $KIOSK"
+done
+debugfs -R "cat /etc/kiosk.conf" "$W/short.img" 2>/dev/null | grep -qx 'BLANK_TIMEOUT=60' && ok "short: the other line stays" || fail "short: lost a line"
+if urlcase console; then
+	debugfs -R "cat /etc/kiosk.conf" "$W/console.img" 2>/dev/null | grep -q . && fail "console: a kiosk.conf was made" || ok "console: no kiosk.conf"
+	grep -q 'WARNING: the root has no kiosk' "$W/console.log" && ok "console: a warning" || fail "console: no warning"
+fi
 
 echo "== --bytes too small for the content is refused"
 "$SUT" --rootfs-tar "$W/rootfs.tar.gz" --modules-ver 6.1.0-test --bytes 1048576 --out "$W/toosmall.img" --flavor stable \

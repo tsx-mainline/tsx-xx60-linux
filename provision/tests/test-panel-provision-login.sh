@@ -106,6 +106,38 @@ OUT=$(run "$P" "${BASE[@]}" --key "$W/key" --no-verify 2>&1); RC=$?
 [ $RC = 0 ] && echo "$OUT" | grep -q 'done (no verification)' && ok "all six steps run" || bad "rc $RC $OUT"
 grep -q 'HA_URL=https://ha.test' "$W_LOG" && grep -q 'KIOSK_URL' "$W_LOG" && grep -q '/etc/tsx/ha-token' "$W_LOG" && ok "ha-token, HA_URL and KIOSK_URL are written" || bad "writes: $(cat "$W_LOG")"
 echo "$OUT" | grep -q secretvalue && bad "a secret was printed" || ok "no secret printed"
+echo "== HA_URL and KIOSK_DEVTOOLS in a full, a short and a missing user file =="
+# This ssh runs the remote script of the two file steps on the folder $PANEL_ROOT.
+cat > "$W/bin/ssh" <<'STUB'
+#!/bin/sh
+for a; do :; done
+case $a in
+*f=/etc/tsx/buttons.conf*|*f=/etc/kiosk.conf*)
+	printf '%s\n' "$a" | sed -e "s|/etc/|$PANEL_ROOT/etc/|g" -e "s|/usr/local/share/|$PANEL_ROOT/usr/local/share/|g" | PATH="$STUB_PANEL_BIN:$PATH" sh;;
+*) exit 0;;
+esac
+STUB
+mkdir -p "$W/panelbin"; printf '#!/bin/sh\nexit 0\n' > "$W/panelbin/tsx-config"; chmod +x "$W/panelbin/tsx-config"
+export STUB_PANEL_BIN=$W/panelbin
+URL='https://ha.test/?a=1&b=2|3'
+for c in full short missing; do
+	R=$W/root-$c; export PANEL_ROOT=$R
+	mkdir -p "$R/etc/tsx" "$R/usr/local/share/tsx/defaults"
+	case $c in
+	full) printf 'HA_URL=\nHA_EVENT=tsx_button\n' > "$R/etc/tsx/buttons.conf"
+		printf 'KIOSK_DEVTOOLS=0\nBLANK_TIMEOUT=60\n' > "$R/etc/kiosk.conf";;
+	short) printf '# buttons.conf\nHA_EVENT=tsx_button' > "$R/etc/tsx/buttons.conf"
+		printf '# kiosk.conf\nBLANK_TIMEOUT=60' > "$R/etc/kiosk.conf";;
+	missing) : > "$R/usr/local/share/tsx/defaults/buttons.conf"; : > "$R/usr/local/share/tsx/defaults/kiosk.conf";;
+	esac
+	OUT=$(run "$P" --panel 192.0.2.9 --ha-url "$URL" --key "$W/key" --no-verify 2>&1); RC=$?
+	[ $RC = 0 ] && ok "$c: the run ends with 0" || bad "$c: rc $RC $OUT"
+	[ "$(grep '^HA_URL=' "$R/etc/tsx/buttons.conf" 2>/dev/null)" = "HA_URL=$URL" ] && ok "$c: one HA_URL line with the URL" || bad "$c: $(cat "$R/etc/tsx/buttons.conf" 2>&1)"
+	[ "$(grep '^KIOSK_DEVTOOLS=' "$R/etc/kiosk.conf" 2>/dev/null)" = KIOSK_DEVTOOLS=1 ] && ok "$c: one KIOSK_DEVTOOLS=1 line" || bad "$c: $(cat "$R/etc/kiosk.conf" 2>&1)"
+done
+export PANEL_ROOT=$W/root-console; mkdir -p "$PANEL_ROOT/etc/tsx"
+OUT=$(run "$P" --panel 192.0.2.9 --ha-url "$URL" --key "$W/key" --no-verify 2>&1); RC=$?
+[ $RC != 0 ] && [ ! -e "$PANEL_ROOT/etc/tsx/buttons.conf" ] && echo "$OUT" | grep -q 'cannot set HA_URL' && ok "no buttons package: an error, no file" || bad "console: rc $RC $OUT"
 echo "== $N ok, $F failed =="
 [ $F = 0 ] && echo PASS test-panel-provision-login || echo FAIL test-panel-provision-login
 exit $F

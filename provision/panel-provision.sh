@@ -143,9 +143,14 @@ say "1. /etc/tsx/ha-token"
 p 'umask 077; mkdir -p /etc/tsx; cat > /etc/tsx/ha-token.new && chmod 600 /etc/tsx/ha-token.new && mv /etc/tsx/ha-token.new /etc/tsx/ha-token && ls -l /etc/tsx/ha-token | cut -c1-10,24-' < "$S/ha-token"
 
 say "2. /etc/tsx/buttons.conf: HA_URL=$HA"
-p "set -e; f=/etc/tsx/buttons.conf; [ -e \$f.pre-provision ] || cp -p \$f \$f.pre-provision
-sed -i -e 's#^HA_URL=.*#HA_URL=$HA#' \$f
-grep -n '^HA_URL=\\|^HA_TOKEN_FILE=\\|^HA_EVENT=' \$f"
+# The user file can be short or absent (the defaults file then shows that the
+# package is there). Remove the old line and append the new one.
+p "set -e; f=/etc/tsx/buttons.conf
+[ -e \$f ] || [ -e /usr/local/share/tsx/defaults/buttons.conf ] || { echo 'no buttons.conf on this panel' >&2; exit 1; }
+[ -e \$f ] || : > \$f
+[ -e \$f.pre-provision ] || cp -p \$f \$f.pre-provision
+awk '!/^HA_URL=/' \$f > \$f.new; printf '%s\\n' 'HA_URL=$HA' >> \$f.new; cat \$f.new > \$f; rm -f \$f.new
+grep -n '^HA_URL=\\|^HA_TOKEN_FILE=\\|^HA_EVENT=' \$f" || { echo "ERROR: cannot set HA_URL in /etc/tsx/buttons.conf" >&2; exit 1; }
 
 say "3. panel.conf: MQTT_HOST=$BROKER MQTT_USER=$MQTT_USER MQTT_PASSWORD=(from stdin)"
 p "set -e
@@ -160,11 +165,14 @@ say "4. restart tsx-buttons and tsx-mqtt"
 p 'rc-service tsx-buttons restart >/dev/null 2>&1; rc-service tsx-mqtt restart >/dev/null 2>&1; sleep 3; rc-service tsx-buttons status; rc-service tsx-mqtt status; tail -3 /var/log/tsx-buttons.log; tail -5 /var/log/tsx-mqtt.log'
 
 say "5. panel.conf: KIOSK_URL=$HA/$DASH (KIOSK_DEVTOOLS=1 for the checks stays a plain /etc/kiosk.conf edit, because it is not a panel.conf key)"
-p "set -e; f=/etc/kiosk.conf; [ -e \$f.pre-provision ] || cp -p \$f \$f.pre-provision
+p "set -e; f=/etc/kiosk.conf
+[ -e \$f ] || [ -e /usr/local/share/tsx/defaults/kiosk.conf ] || { echo 'no kiosk.conf on this panel' >&2; exit 1; }
+[ -e \$f ] || : > \$f
+[ -e \$f.pre-provision ] || cp -p \$f \$f.pre-provision
 tsx-config set KIOSK_URL '$HA/$DASH'
 tsx-config apply
-grep -q '^KIOSK_DEVTOOLS=1' \$f || sed -i 's#^KIOSK_DEVTOOLS=.*#KIOSK_DEVTOOLS=1#' \$f
-tsx-config get KIOSK_URL; grep -n '^KIOSK_DEVTOOLS=' \$f"
+grep -q '^KIOSK_DEVTOOLS=1' \$f || { awk '!/^KIOSK_DEVTOOLS=/' \$f > \$f.new; echo KIOSK_DEVTOOLS=1 >> \$f.new; cat \$f.new > \$f; rm -f \$f.new; }
+tsx-config get KIOSK_URL; grep -n '^KIOSK_DEVTOOLS=' \$f" || { echo "ERROR: cannot set KIOSK_URL and KIOSK_DEVTOOLS" >&2; exit 1; }
 
 say "6. kiosk-set-token --file (the kiosk logs in as the panel user, and restarts)"
 p 'umask 077; t=$(mktemp); cat > "$t"; kiosk-set-token --file "$t"; rc=$?; rm -f "$t"; kiosk-set-token --show; exit $rc' < "$S/kiosk-token"

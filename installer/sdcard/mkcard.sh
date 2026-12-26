@@ -120,9 +120,13 @@ echo "/dev/mmcblk0p1  /media/bootfat  vfat  noauto,rw,noatime,umask=022  0 0" >>
 put "$W/fstab" /etc/fstab 0100644
 dbg "mkdir /media/bootfat" || true
 if [ -n "$URL" ]; then
-	debugfs -R "cat /etc/kiosk.conf" "$W/p5.ext4" 2>/dev/null | sed "s|^KIOSK_URL=.*|KIOSK_URL=\"$URL\"|" > "$W/kiosk.conf"
-	grep -q "^KIOSK_URL=\"$URL\"" "$W/kiosk.conf" || die "cannot set KIOSK_URL"
+	# kiosk.conf can be short or absent (the defaults file then shows that the
+	# root has a kiosk). Remove the old line and append the new one.
+	has() { debugfs -R "stat $1" "$W/p5.ext4" 2>/dev/null | grep '^Inode:' >/dev/null; }
+	has /etc/kiosk.conf || has /usr/local/share/tsx/defaults/kiosk.conf || die "cannot set KIOSK_URL: $EXT4 has no kiosk"
+	{ debugfs -R "cat /etc/kiosk.conf" "$W/p5.ext4" 2>/dev/null | awk '!/^KIOSK_URL=/'; printf 'KIOSK_URL="%s"\n' "$URL"; } > "$W/kiosk.conf"
 	put "$W/kiosk.conf" /etc/kiosk.conf 0100644
+	debugfs -R "cat /etc/kiosk.conf" "$W/p5.ext4" 2>/dev/null | grep -xF "KIOSK_URL=\"$URL\"" >/dev/null || die "cannot set KIOSK_URL"
 fi
 [ -n "$TOKEN" ] && put "$TOKEN" /var/lib/kiosk/pending-token 0100600
 RSHA=$(sha256sum < "$EXT4" | cut -d' ' -f1)

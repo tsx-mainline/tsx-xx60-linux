@@ -135,7 +135,8 @@ if step 6; then
 fi
 if step 7 && [ "$WAKE" = 1 ]; then
 	log "== step 7: voice wake word (WAKE=local)"
-	out=$($SSH 'sed -i "s/^WAKE=.*/WAKE=local/" /etc/tsx/voice.conf; grep -E "^WAKE" /etc/tsx/voice.conf; rc-service tsx-voice restart >/dev/null 2>&1; sleep 25; tail -n 15 /var/log/tsx-voice.log 2>/dev/null; echo "--- cpu 30 s"; top -b -d 30 -n 2 2>/dev/null | grep -E "^(CPU|Mem|.*(voice|lva|python|chrom))" | tail -n 8' 2>&1)
+	# voice.conf can be short or absent: remove the old line and append the new one
+	out=$($SSH 'f=/etc/tsx/voice.conf; if [ -f $f ] || [ -f /usr/local/share/tsx/defaults/voice.conf ]; then { [ ! -f $f ] || awk "!/^WAKE=/" $f; echo WAKE=local; } > $f.new && cat $f.new > $f; rm -f $f.new; else echo "WARNING: no voice.conf: WAKE is not set"; fi; grep -E "^WAKE" $f; rc-service tsx-voice restart >/dev/null 2>&1; sleep 25; tail -n 15 /var/log/tsx-voice.log 2>/dev/null; echo "--- cpu 30 s"; top -b -d 30 -n 2 2>/dev/null | grep -E "^(CPU|Mem|.*(voice|lva|python|chrom))" | tail -n 8' 2>&1)
 	logblock "voice" "$out"
 fi
 log "== done"
