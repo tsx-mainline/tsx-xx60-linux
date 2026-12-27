@@ -2,4 +2,4 @@
 # The panel image takes the shared software from the tsx-* packages, so this
 # file does not set what a panel runs. Change the tag in the commit that
 # moves this repository to a newer release of tsx-linux-common.
-v0.3.16
+v0.3.17
