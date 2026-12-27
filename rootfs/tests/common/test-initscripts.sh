@@ -204,7 +204,7 @@ grep -qx 'boot' "$T/au.log" && ok "start records the running release (tsx-autoup
 rm -f "$T/etc/tsx/autoupdate.conf"
 
 echo "== supervised services =="
-for s in tsx-als tsx-buttons tsx-ledbar tsx-panelctl; do
+for s in tsx-buttons tsx-ledbar tsx-panelctl; do
 	out=$(run_fn start_pre $s); rc=$?
 	[ $rc = 0 ] && echo "$out" | grep -q "checkpath -d -m 0755 $T/run" && ok "$s: start_pre makes /run/tsx" || bad "$s start_pre (rc $rc): $out"
 done

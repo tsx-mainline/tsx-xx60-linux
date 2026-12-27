@@ -260,7 +260,7 @@ The base system does not need the layers above it. A call to a missing part does
 | `tsx-audio` | `tsx-sendspin`, `tsx-voice` | `disable` does nothing. `enable` says the service is not in this profile. |
 | `tsx-autoupdate` | the `kiosk` service, the `KIOSK_URL` page | The health check looks at them only when `/etc/init.d/kiosk` exists |
 | `tsx-buttons` | `curl` to Home Assistant, kiosk DevTools (`navigate`) | The action fails and logs a line |
-| `tsx-als`, `tsx-autoupdate`, `tsx-emmc-state` | state files that `tsx-mqtt` and `tsx_panel` read | Nobody reads them |
+| `tsx-sensors`, `tsx-autoupdate`, `tsx-emmc-state` | state files that `tsx-mqtt` and `tsx_panel` read | Nobody reads them |
 | `tsx-bt` | `btscan.py`, `btgatt.py` | Both are in the base. The `tsx-bt` service is in `ha`. |
 | `tsx-esphome`, `tsx-voice`, `tsx-mqtt` (ha) | the hardware | They call `tsx-panelctl` only |
 | `tsx-setupd` (kiosk) | the Home Assistant fields | They come from a plugin of `tsx-ha` |
@@ -394,7 +394,7 @@ See [recovery.md](recovery.md).
 | `tsx-idled` | Screen blanking, wake-on-touch, backlight schedule, multi-finger gestures. |
 | `tsx-buttons` | Front capacitive key daemon and key LEDs. |
 | `tsx-ledbar`, `tsx-mqtt` | USB RGB LED bar control and the Home Assistant MQTT discovery bridge. |
-| `tsx-als` | Ambient light auto-brightness. |
+| `tsx-als` | Command: auto brightness on or off, and the state of the light sensor. |
 | `tsx-cpufreq` | CPU governor follower (see "Other kiosk defaults"). |
 | `tsx-audio` | ALSA volume and mute state, amplifier input routing. |
 | `tsx-tfa-dsp` | One-shot service. Loads the amplifier DSP firmware at boot. |
@@ -532,10 +532,10 @@ back into an offset.
 
 | Item | Detail |
 |---|---|
-| Level | `tsx-idled` computes `base` (the `tsx-als` level, else the schedule) plus `/run/tsx/brightness-offset`, limited to 1..`BACKLIGHT_MAX`. `/run/tsx/brightness` (absolute level) wins. It watches `/run/tsx` with inotify. `/run/tsx/brightness.state` has `level`, `base`, `offset`, `override`, `max`, `blank_timeout`, `min`. |
+| Level | `tsx-idled` computes `base` (the `tsx-sensors` level, else the schedule) plus `/run/tsx/brightness-offset`, limited to 1..`BACKLIGHT_MAX`. `/run/tsx/brightness` (absolute level) wins. It watches `/run/tsx` with inotify. `/run/tsx/brightness.state` has `level`, `base`, `offset`, `override`, `max`, `blank_timeout`, `min`. |
 | Floor | `BACKLIGHT_MIN` is 1. Blanking still sets the backlight to 0. The slider has 24 linear steps. |
 | Ramp | `RAMP_SLIDER_MS` for the slider, `RAMP_AUTO_MS` for light, schedule and reload. 0 is a jump. |
-| Learning | `tsx-als` runs `tsx_brightness.py als-daemon`. An offset that stays the same for 8 s becomes a point of the curve. The curve goes to `/run/tsx/als-curve` and replaces `ALS_CURVE`. The offset returns to 0. Up to 12 points stay in `/data/tsx/brightness-learn.json`. Remove them with `tsx-panelctl send brightness-learn-reset` or the setup page button. `BRIGHTNESS_LEARN=off` turns learning off. |
+| Learning | `tsx-sensors` learns. An offset that stays the same for 8 s becomes a point of the curve. The offset returns to 0. Up to 12 points stay in `/data/tsx/brightness-learn.json`. Remove them with `tsx-panelctl send brightness-learn-reset` or the setup page button. `BRIGHTNESS_LEARN=off` turns learning off. |
 | Overlay | `tsx-overlay` (`kiosk/src/tsx-overlay.c` of tsx-linux-common) is a `wlr-layer-shell` client that sway starts with the kiosk. It draws with cairo, stays resident (a few MB) and has no wakeups while hidden. It takes no keyboard focus, so the on-screen keyboard keeps working. Touches outside it reach the page. `tsx-idled` shows it on the five-finger tap through the FIFO `/run/tsx/overlay.ctl` (group `kiosk`). From a shell: `tsx-keypad overlay full\|slider\|hide\|toggle`. It runs as `kiosk` and acts only through `tsx-panelctl`. |
 | cage | There is no overlay, so the five-finger tap does nothing. |
 
@@ -924,7 +924,7 @@ The `tsx-config` service runs `tsx-hw detect` (it writes `/run/tsx/hw.conf`) and
 | `/run/tsx/esphome.key` | `HA_API_KEY` | mode 640, group `kiosk` |
 | `/run/tsx/blank-timeout` | `BLANK_TIMEOUT` | mode 644. `tsx-idled` applies a change at once. |
 | `/run/tsx/buttons.conf` | `LED_BLANK` (`KEY_LED_BLANK`) | mode 644. `apply` reloads `tsx-buttons` when the file changes. |
-| `/run/tsx/als.panel` | `AUTO_BRIGHTNESS`, `ALS_SCALE` | |
+| `/run/tsx/sensors.conf` | `AUTO_BRIGHTNESS`, `ALS_SCALE` | `tsx-sensors` |
 | `/run/tsx/esphome.conf` | `TRANSPORT`, `ALLOW_FROM` | Always written, mode 644. The ESPHome plugin runs as `kiosk` and cannot read `panel.conf`. |
 | `/run/tsx/bt.conf` | `PROXY`, `ACTIVE`, `MAC` | Always written, mode 644 |
 | `/run/tsx/camera.conf` | `CAMERA` | Written by the plugin `config.d/camera.sh`, mode 644. `off` on a panel without a camera. |
@@ -963,24 +963,24 @@ A panel with no `panel.conf` uses the `/etc` defaults.
 
 ### Ambient light sensor
 
-`tsx-als` reads the MAX44009, multiplies the lux by `ALS_SCALE`, holds the value and maps it to a
-backlight step with `ALS_CURVE` of `/etc/tsx/als.conf`. The Home Assistant *Illuminance* sensor
-shows the scaled value. `raw` in `/run/tsx/als.state` is the sensor value. `tsx-als lux` prints one
-scaled reading.
+The service `tsx-sensors` of tsx-linux-common (package `tsx-sensors`) reads the MAX44009, multiplies
+the lux by `ALS_SCALE`, holds the value and maps it to a backlight step with `ALS_CURVE` of
+`/etc/tsx/als.conf`. The Home Assistant *Illuminance* sensor shows the scaled value. All settings are
+in `docs/sensors.md` of tsx-linux-common. The board gives these parts:
 
 | Item | Detail |
 |---|---|
-| Settings source | `/etc/tsx/als.conf`, the package defaults of `kiosk.conf`, `/etc/tsx/panel-board.conf` and `/etc/kiosk.conf` (the last one wins). Every 5 readings, `tsx-als` looks whether `/run/tsx/als.panel`, `kiosk.conf` or the board file is new, gone or changed. If so, it reads the settings again and logs the values it uses. |
-| Process starts | The loop starts no process while the light is steady. It reads the files with the shell, waits with `read -t` on a FIFO that it holds open, and writes `als-level` and `als.state` only when the content changes. It writes `als-level` again every 15 s (`tsx-idled` uses the file only while it is less than 30 s old) and `als.state` every 60 s. |
-| `ALS_SCALE` | A value outside 0.01 to 1000 is logged and counts as 1.0. |
-| `auto` | `tsx-als auto on\|off` rewrites the `auto` line of `als.state` at once (so `tsx-panelctl get als-auto` and the MQTT switch change at once). A backlight ramp ends when auto turns off. A change through `panel.conf` shows after at most 5 readings. |
-| `ALS_PERIOD_S` | 0.8 s. It is never below `ALS_MIN_PERIOD_S` (0.8 s), the sensor update period. |
+| Settings source | `/etc/tsx/als.conf`, the package defaults of `kiosk.conf`, `/etc/tsx/panel-board.conf` and `/etc/kiosk.conf` (the last one wins). After a change by hand, run `rc-service tsx-sensors reload`. |
+| Start | `tsx-hw` writes `LIGHT=yes` to `/run/tsx/hw.conf`, so the service waits for a sensor that shows up late. |
+| `auto` | `tsx-als auto on\|off` writes `AUTO_BRIGHTNESS` to `panel.conf`, and `tsx-config apply` reloads the service (`TSX_CONFIG_RELOAD` in `board.sh`). |
+| `ALS_PERIOD_S` | 0.8 s, the update period of the sensor. The service reads at most every 0.88 s (1.1 times the integration time). |
 | Hold times | The light must stay brighter for `AUTO_BRIGHTEN_S` (1.5 s) or darker for `AUTO_DARKEN_S` (5 s). A flash or shadow shorter than that changes nothing. |
 | Bands | The change must pass a band in log10(1 + lux): `AUTO_BRIGHTEN_BAND` (0.06) and `AUTO_DARKEN_BAND` (0.10). |
-| Reversal | A one-step change against the last change needs a double band within `ALS_REVERSE_S` (30 s). |
-| Ramp | One step every `ALS_RAMP_MS` (60 ms) |
-| Model | `LightResponse` in `tsx_brightness.py` (`docs/adaptive-brightness.md` of tsx-linux-common) |
-| Learning | Needs the light inside a narrow range during the hold, so a light change never makes or removes a point. |
+| Ramp | `tsx-idled` ramps to a new level at once (`ALS_WATCH=1`) within `RAMP_AUTO_MS`. |
+
+Up to board package 0.3.15, a shell daemon `tsx-als` did this job. The new service does not use the
+settings `ALS_NIGHT_CAP` and `ALS_BL_COMP` (both had the default 0) and `ALS_REVERSE_S`, `ALS_RAMP_MS`,
+`ALS_REPORT_PCT`, `ALS_REPORT_MAX`, `ALS_MIN_PERIOD_S` and `ALS_DEVICE`. The command `tsx-als` stays.
 
 The *Sensors* section of the setup page has `AUTO_BRIGHTNESS` and `ALS_SCALE`.
 
@@ -1123,7 +1123,7 @@ path on the panel. The CI job `common-tests` checks out tsx-linux-common and run
 
 | Test | What it checks with the xx60 board files |
 |---|---|
-| `test-als.sh` | `tsx-als` of the board with a fake light sensor and backlight, and the light sensor entities of `tsx-mqtt` |
+| `test-als.sh` | The command `tsx-als` of the board, and the light sensor entities of `tsx-mqtt` |
 | `test-cpufreqd.sh` | `tsx-cpufreqd` with a fake cpufreq folder: the governor follows the state file, a HUP reads the settings, and the wait starts no process |
 | `test-audio-miccheck.sh` | `tsx-audio mic-check` with a fake echo canceller: the raw microphone beside the gated capture |
 | `test-initscripts.sh` | The start logic of the init scripts of the board and of tsx-linux-common, `tsx-emmc-state` and the weekly `tsx-fstrim` |

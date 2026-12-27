@@ -232,6 +232,9 @@ for s in root localmount modules sysctl hostname bootmisc syslog swclock seedrng
 	[ -e /etc/init.d/$s ] && rc-update add $s boot || { echo "MISSING boot service $s"; exit 1; }
 done
 for s in $TSX_SVC_DEFAULT; do
+	# A board package before 0.3.16 has its own light service, tsx-als, and does
+	# not bring tsx-sensors. The upgrade to 0.3.16 changes the runlevel.
+	[ "$s" = tsx-sensors ] && [ -e /etc/init.d/tsx-als ] && s=tsx-als
 	[ -e /etc/init.d/$s ] && rc-update add $s default || { echo "MISSING service $s"; exit 1; }
 done
 for s in mount-ro killprocs savecache; do rc-update add $s shutdown; done

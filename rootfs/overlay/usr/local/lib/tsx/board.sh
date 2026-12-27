@@ -44,6 +44,8 @@
 #   TSX_VOLUME_FIXED_CMD   a command that sets the mixer to its fixed level
 #                          while the Sendspin player owns the volume (none
 #                          here: Master stays at its level, 100 % by default)
+#   TSX_CONFIG_RELOAD      the service that tsx-config reloads when
+#                          AUTO_BRIGHTNESS or ALS_SCALE changes
 #   TSX_RESCUE_BACKLIGHT   percent of max_brightness that the rescue system
 #                          sets at start (default 50, at most 80), so the
 #                          screen is not at the boot level, which can be full
@@ -101,6 +103,7 @@ TSX_SERIAL_CONSOLE=${TSX_SERIAL_CONSOLE:-ttyAML0}
 TSX_RENDER_ENV=${TSX_RENDER_ENV-}
 TSX_BROWSER_GL_FLAGS=${TSX_BROWSER_GL_FLAGS-}
 TSX_VOLUME_CMD=${TSX_VOLUME_CMD-}
+TSX_CONFIG_RELOAD=${TSX_CONFIG_RELOAD:-tsx-sensors}
 TSX_RESCUE_BACKLIGHT=${TSX_RESCUE_BACKLIGHT:-50}
 
 # The xx60 keeps its data in the U-Boot env. tsx_board_env NAME prints one

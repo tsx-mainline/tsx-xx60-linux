@@ -129,7 +129,7 @@ KERNEL_FLAVOR=lts
 # A panel without a camera (government=1) keeps it off.
 #CAMERA=off
 
-# on = the backlight follows the ambient light sensor (tsx-als, the curve in
+# on = the backlight follows the ambient light sensor (tsx-sensors, the curve in
 # /etc/tsx/als.conf). Default on. Also the "Auto brightness" switch in Home
 # Assistant, which writes this key.
 #AUTO_BRIGHTNESS=on

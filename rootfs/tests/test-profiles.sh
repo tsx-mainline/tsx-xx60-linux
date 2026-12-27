@@ -54,7 +54,7 @@ for f in packages.txt packages-tsx.txt; do
 	sh "$PS" packages ha "$HERE/$f" > "$T/ha.$f"
 	cmp -s "$T/all.$f" "$T/ha.$f" && ok "$f: same lines in the same order" || bad "$f: ha differs from the file"
 done
-want_default="networking chronyd sshd seatd crond watchdog tsx-idled tsx-cpufreq tsx-buttons tsx-als tsx-ledbar tsx-audio tsx-tfa-dsp dbus avahi-daemon tsx-sendspin tsx-panelctl tsx-bt tsx-esphome tsx-mqtt tsx-autoupdate tsx-setup-helper tsx-setupd kiosk tsx-boot-ok local"
+want_default="networking chronyd sshd seatd crond watchdog tsx-idled tsx-cpufreq tsx-buttons tsx-sensors tsx-ledbar tsx-audio tsx-tfa-dsp dbus avahi-daemon tsx-sendspin tsx-panelctl tsx-bt tsx-esphome tsx-mqtt tsx-autoupdate tsx-setup-helper tsx-setupd kiosk tsx-boot-ok local"
 eq "$(sh "$PS" entries ha svc | awk '$1 == "default" { print $2 }' | sort | tr '\n' ' ')" "$(echo $want_default | tr ' ' '\n' | sort | tr '\n' ' ')" "ha: the services of the default runlevel"
 eq "$(sh "$PS" entries ha svc | awk '$1 == "boot" { print $2 }' | sort | tr '\n' ' ')" "tsx-config tsx-data tsx-hostname tsx-setup " "ha: the tsx services of the boot runlevel"
 eq "$(sh "$PS" entries ha user | sort | tr '\n' ' ')" "kiosk tsx-setup " "ha: the users"
@@ -69,7 +69,7 @@ for p in openssh-server busybox tsx-keys tsx-xx60-kernel-lts alsa-utils bluez-de
 done
 sv=$(sh "$PS" entries console svc | awk '{ print $2 }' | grep -E 'kiosk|setup-helper|setupd|mqtt|esphome|sendspin|voice|^tsx-bt$|seatd')
 eq "$sv" "" "no kiosk, setup page, HA or seat service"
-for s in sshd tsx-config tsx-autoupdate tsx-buttons tsx-als tsx-audio tsx-panelctl tsx-idled; do
+for s in sshd tsx-config tsx-autoupdate tsx-buttons tsx-sensors tsx-audio tsx-panelctl tsx-idled; do
 	sh "$PS" has console svc $s && ok "console keeps service $s" || bad "console lacks service $s"
 done
 eq "$(sh "$PS" entries console user | tr '\n' ' ')" "" "console has no kiosk or setup user"

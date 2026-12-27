@@ -62,7 +62,7 @@ svc boot tsx-config
 svc default tsx-idled
 svc default tsx-cpufreq
 svc default tsx-buttons
-svc default tsx-als
+svc default tsx-sensors
 svc default tsx-ledbar
 svc default tsx-audio
 svc default tsx-tfa-dsp

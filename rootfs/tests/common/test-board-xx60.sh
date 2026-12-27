@@ -249,11 +249,11 @@ echo "== the service order of the board =="
 # order of its light service in /etc/conf.d (rc_after).
 for svc in tsx-panelctl tsx-esphome tsx-mqtt; do
 	f=$XX60/rootfs/overlay/etc/conf.d/$svc
-	grep -qx 'rc_after="tsx-als"' "$f" 2>/dev/null && ok "conf.d/$svc: rc_after=\"tsx-als\"" || bad "conf.d/$svc has no rc_after for tsx-als"
+	grep -qx 'rc_after="tsx-sensors"' "$f" 2>/dev/null && ok "conf.d/$svc: rc_after=\"tsx-sensors\"" || bad "conf.d/$svc has no rc_after for tsx-sensors"
 	busybox sh -n "$f" && ok "conf.d/$svc passes busybox sh -n" || bad "conf.d/$svc: busybox sh -n"
 done
 for init in base/etc/init.d/tsx-panelctl ha/etc/init.d/tsx-esphome ha/etc/init.d/tsx-mqtt; do
-	grep -q 'tsx-als' "$COMMON/$init" && bad "$init of tsx-linux-common names tsx-als" || ok "$init of tsx-linux-common names no service of the xx60"
+	grep -qE 'tsx-(als|sensors)' "$COMMON/$init" && bad "$init of tsx-linux-common names a light service" || ok "$init of tsx-linux-common names no service of the xx60"
 done
 
 echo "== board.sh loads the helper file of the rescue system =="

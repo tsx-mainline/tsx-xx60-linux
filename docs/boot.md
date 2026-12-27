@@ -279,7 +279,7 @@ From the kernel on, the LCD shows one picture until the dashboard paints: the TS
 
 - The three fixed regulators of the LVDS panel have `regulator-boot-on`.
 - The key PWM has `default-state = "keep"` and `default-brightness = <13>`.
-- `tsx-idled` holds the backlight level after boot until `tsx-als` has a real reading (15 s at most). `tsx-als` skips 0 lx readings before its first level (`ALS_START_WAIT`).
+- `tsx-idled` holds the backlight level after boot until `tsx-sensors` has a real reading (15 s at most). `tsx-sensors` skips 0 lx readings before its first level (`ALS_START_WAIT`).
 
 The meson DRM driver turns the U-Boot plane off when it probes. `/init` waits up to 2 s for fb0 to be the framebuffer of the DRM driver before it draws the splash or binds the text console. `tsx-splash status` redraws the whole splash if fb0 changed driver since `show`.
 
