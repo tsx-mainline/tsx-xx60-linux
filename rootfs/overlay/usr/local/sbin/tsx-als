@@ -34,7 +34,7 @@
 # it takes the highest). The bands are in log10(1 + lux). A short flash or
 # shadow changes nothing. A change of one step in the opposite direction of
 # the last change needs a double band. The values are in als.conf, and
-# kiosk.conf and panel-board.conf win over it. The MAX44009 makes a new value
+# panel-board.conf and kiosk.conf win over it, in that order. The MAX44009 makes a new value
 # every 0.8 s, so ALS_PERIOD_S is never below ALS_MIN_PERIOD_S (0.8).
 #
 # panel.conf: AUTO_BRIGHTNESS and ALS_SCALE reach this script through
@@ -61,7 +61,8 @@
 # than 30 s old, and als.state every 60 s. It reads the settings files again
 # only when one of them changed.
 #
-# Env overrides for tests: TSX_ALS_CONF, TSX_ALS_PANEL, TSX_CONFIG_BIN, TSX_KIOSK_CONF, TSX_RUN_DIR,
+# Env overrides for tests: TSX_ALS_CONF, TSX_ALS_PANEL, TSX_CONFIG_BIN, TSX_KIOSK_CONF,
+# TSX_PANEL_BOARD_CONF, TSX_DEFAULTS_DIR, TSX_RUN_DIR,
 # TSX_IIO_DIR, TSX_BACKLIGHT_DIR, TSX_LEARN_MOD (the path of tsx_brightness.py), TSX_IDLED_STATE, TSX_ALS_LOOPS (stop after N
 # readings), TSX_ALS_NOW (fixed epoch seconds per reading: start value), TSX_ALS_NAP
 # (a command that runs with the wait in microseconds, in place of the wait).
@@ -82,10 +83,14 @@ ALS_NIGHT_CAP=0 ALS_BL_COMP=0 ALS_REPORT_PCT=10 ALS_REPORT_MAX=300 ALS_DEVICE=au
 ALS_START_WAIT=15 ALS_SCALE=
 [ -r "$CONF" ] && . "$CONF"
 BACKLIGHT_MAX=23 BACKLIGHT_MIN=1 NIGHT_START=22 NIGHT_END=7
-[ -r "$KCONF" ] && eval "$(grep -E '^(BACKLIGHT_MAX|BACKLIGHT_MIN|NIGHT_START|NIGHT_END)=[0-9]+$' "$KCONF")"
 BOARD=${TSX_PANEL_BOARD_CONF:-/etc/tsx/panel-board.conf}
-[ -r "$BOARD" ] && eval "$(grep -E '^(BACKLIGHT_MAX|BACKLIGHT_MIN)=[0-9]+$' "$BOARD")"
-# Response values: als.conf, then kiosk.conf, then the board file
+# The layers of kiosk.conf, as in conf.sh of tsx-base: the package defaults,
+# the board file, the user file. The last one wins.
+KDEF=${TSX_DEFAULTS_DIR:-/usr/local/share/tsx/defaults}/kiosk.conf
+for f in "$KDEF" "$BOARD" "$KCONF"; do
+	[ -r "$f" ] && eval "$(grep -E '^(BACKLIGHT_MAX|BACKLIGHT_MIN|NIGHT_START|NIGHT_END)=[0-9]+$' "$f")"
+done
+# Response values: als.conf, then the layers of kiosk.conf
 TIMING_RE='^(AUTO_BRIGHTEN_S|AUTO_DARKEN_S|AUTO_BRIGHTEN_BAND|AUTO_DARKEN_BAND|ALS_PERIOD_S)=[0-9]+(\.[0-9]+)?$'
 LEARN_MOD=${TSX_LEARN_MOD:-/usr/local/lib/tsx/tsx_brightness.py}
 
@@ -123,7 +128,7 @@ load_scale() {
 # readings, never below ALS_MIN_PERIOD_S). A bad value gives the default.
 BR_CS=150 DK_CS=500 UP_PCT=15 DN_PCT=26 PER_MS=800
 load_timing() {
-	for f in "$KCONF" "$BOARD"; do
+	for f in "$KDEF" "$BOARD" "$KCONF"; do
 		[ -r "$f" ] && eval "$(grep -E "$TIMING_RE" "$f")"
 	done
 	num='^[0-9]+(\.[0-9]+)?$'

@@ -116,6 +116,13 @@ grep -q 'reading every 800 ms' "$T/log" && ok "ALS_PERIOD_S=0.2 is raised to the
 printf 'AUTO_DARKEN_S=abc\n' > "$T/board-bad.conf"; : > "$T/log"
 steps 5 20.0 5 20.0 > "$SEQ"; TSX_PANEL_BOARD_CONF=$T/board-bad.conf seqrun 10
 grep -q 'darker after 5.0 s' "$T/log" && ok "a bad value falls back to the default" || bad "bad value: $(grep response "$T/log" | tail -n 1)"
+# the user file wins over the board file, for the response values and for the floor
+printf 'AUTO_BRIGHTEN_S=2\nBACKLIGHT_MIN=7\n' > "$T/user.conf"; printf 'AUTO_BRIGHTEN_S=4\nBACKLIGHT_MIN=5\n' > "$T/board-user.conf"
+rm -f "$T/run/"*; : > "$T/log"; lux 0.000000
+PATH=$T/bin:$PATH TSX_ALS_CONF=$T/als.conf TSX_KIOSK_CONF=$T/user.conf TSX_PANEL_BOARD_CONF=$T/board-user.conf TSX_RUN_DIR=$T/run \
+	TSX_IIO_DIR=$T/iio TSX_BACKLIGHT_DIR=$T/bl TSX_IDLED_STATE=$T/idled TSX_ALS_LOOPS=1 TSX_ALS_NAP=usleep sh "$ALS" >>"$T/log" 2>&1
+grep -q 'brighter after 2.0 s' "$T/log" && ok "the user file wins over the board file: AUTO_BRIGHTEN_S=2" || bad "user over board: $(grep response "$T/log" | tail -n 1)"
+[ "$(cat "$T/run/als-level")" = 7 ] && ok "the user file wins over the board file: BACKLIGHT_MIN=7" || bad "user floor: $(cat "$T/run/als-level")"
 # 3b. a learned curve (als-curve of tsx_brightness.py) replaces ALS_CURVE. A bad file is ignored.
 rm -f "$T/run/"*; echo "0:3 100:9 3000:23" > "$T/run/als-curve"; lux 100.000000; run 1
 [ "$(cat "$T/run/als-level")" = 9 ] && ok "learned curve: 100 lx -> 9 (the default curve gives 13)" || bad "learned curve: $(cat "$T/run/als-level")"

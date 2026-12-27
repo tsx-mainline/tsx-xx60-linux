@@ -29,7 +29,7 @@ printf 'CPUFREQ_AWAKE=performance\nCPUFREQ_BLANK=powersave\n' > "$T/kiosk.conf"
 : > "$T/cnt.log"
 start() {  # start [PATH-prefix]: run the daemon in the background
 	PATH=${1:+$1:}$T/cnt:$PATH TSX_CPUFREQ_SYS=$T/sys TSX_IDLED_STATE=$T/state TSX_KIOSK_CONF=$T/kiosk.conf \
-	TSX_PANEL_BOARD_CONF=$T/none TSX_RUN_DIR=$T/run TSX_CPUFREQ_NAP=0.2 sh "$CPUFREQD" >> "$T/log" 2>&1 &
+	TSX_PANEL_BOARD_CONF=${BOARD:-$T/none} TSX_RUN_DIR=$T/run TSX_CPUFREQ_NAP=0.2 sh "$CPUFREQD" >> "$T/log" 2>&1 &
 	DPID=$!
 }
 # waitfor "governors" [N]: up to 3 s. With N, also wait for the Nth log line
@@ -85,5 +85,12 @@ if [ -n "$SEES_SLEEP" ]; then
 else
 	echo "skip no FIFO: sleep is the wait (this busybox runs sleep as an applet, so the count cannot see it)"
 fi
+kill "$DPID"; wait "$DPID" 2>/dev/null || true; DPID=
+# the layers of kiosk.conf: the board value applies when the user file has no value, and the user file wins
+printf 'CPUFREQ_AWAKE=powersave\nCPUFREQ_BLANK=ondemand\n' > "$T/board.conf"; BOARD=$T/board.conf
+printf 'CPUFREQ_AWAKE=performance\n' > "$T/kiosk.conf"; : > "$T/log"; echo "on 17" > "$T/state"; start
+waitfor "performance performance" && ok "the user file wins over the board file" || bad "user over board: $(gov)"
+echo blank > "$T/state"
+waitfor "ondemand ondemand" && ok "the board file wins over the package defaults" || bad "board over defaults: $(gov)"
 kill "$DPID"; wait "$DPID" 2>/dev/null || true; DPID=
 [ $fail = 0 ] && echo "PASS tsx-cpufreqd" || { echo "--- log"; cat "$T/log"; exit 1; }

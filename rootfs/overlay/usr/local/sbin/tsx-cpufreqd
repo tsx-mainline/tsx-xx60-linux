@@ -6,7 +6,9 @@
 #            costs heat, not risk. The meson8 thermal zone still throttles at
 #            its passive trip points.)
 #   blank -> CPUFREQ_BLANK (default schedutil)
-# The settings are in /etc/kiosk.conf. CPUFREQ_AWAKE=off stops the daemon from
+# The settings are those of kiosk.conf: the package defaults, then
+# /etc/tsx/panel-board.conf, then /etc/kiosk.conf (the last one wins).
+# CPUFREQ_AWAKE=off stops the daemon from
 # touching the governor (the schedutil of tsx-setup stays). The daemon never
 # touches cpufreq/boost. The DT no longer has the 1800 MHz boost OPP (not
 # stable, docs/hardware.md).
@@ -15,15 +17,16 @@
 # FIFO that it holds open, so the wait starts no process (a sleep started 60
 # processes a minute). A HUP ends the wait at once.
 # Env overrides for tests: TSX_IDLED_STATE, TSX_CPUFREQ_SYS, TSX_KIOSK_CONF,
-# TSX_PANEL_BOARD_CONF, TSX_RUN_DIR (the folder of the FIFO), TSX_CPUFREQ_NAP
+# TSX_PANEL_BOARD_CONF, TSX_DEFAULTS_DIR, TSX_CONF_SH (the loader of tsx-base),
+# TSX_RUN_DIR (the folder of the FIFO), TSX_CPUFREQ_NAP
 # (the seconds between two looks at the state file, default 1).
 STATE=${TSX_IDLED_STATE:-/run/tsx-idled.state}
 SYS=${TSX_CPUFREQ_SYS:-/sys/devices/system/cpu}
+. "${TSX_CONF_SH:-/usr/local/lib/tsx/conf.sh}"
 log() { echo "$(date '+%F %T') tsx-cpufreq: $*"; }
 conf() {
 	CPUFREQ_AWAKE=performance CPUFREQ_BLANK=schedutil
-	[ -r "${TSX_KIOSK_CONF:-/etc/kiosk.conf}" ] && . "${TSX_KIOSK_CONF:-/etc/kiosk.conf}"
-	[ -r "${TSX_PANEL_BOARD_CONF:-/etc/tsx/panel-board.conf}" ] && . "${TSX_PANEL_BOARD_CONF:-/etc/tsx/panel-board.conf}"
+	tsx_conf_load kiosk.conf "${TSX_KIOSK_CONF:-/etc/kiosk.conf}" "${TSX_PANEL_BOARD_CONF:-/etc/tsx/panel-board.conf}"
 }
 set_gov() {
 	ok=0
