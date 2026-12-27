@@ -483,6 +483,7 @@ part. It also checks `tsx-emmc-state` (fake sysfs, `TSX_EMMC_DIR`) and `tsx-fstr
 | `CPUFREQ_AWAKE`, `CPUFREQ_BLANK` | `performance`, `schedutil` | CPU governors |
 | `BACKLIGHT_MAX` | 23 | Highest backlight step |
 | `RAMP_SLIDER_MS`, `RAMP_AUTO_MS` | 400, 1000 | Backlight ramp times |
+| `RAMP_AUTO_STEP_MS` | 60 (board file) | Time for each backlight level when the light, the schedule or a reload changes the level. 0: the change takes `RAMP_AUTO_MS` |
 
 ### Compositor and on-screen keyboard
 
@@ -534,7 +535,7 @@ back into an offset.
 |---|---|
 | Level | `tsx-idled` computes `base` (the `tsx-sensors` level, else the schedule) plus `/run/tsx/brightness-offset`, limited to 1..`BACKLIGHT_MAX`. `/run/tsx/brightness` (absolute level) wins. It watches `/run/tsx` with inotify. `/run/tsx/brightness.state` has `level`, `base`, `offset`, `override`, `max`, `blank_timeout`, `min`. |
 | Floor | `BACKLIGHT_MIN` is 1. Blanking still sets the backlight to 0. The slider has 24 linear steps. |
-| Ramp | `RAMP_SLIDER_MS` for the slider, `RAMP_AUTO_MS` for light, schedule and reload. 0 is a jump. |
+| Ramp | `RAMP_SLIDER_MS` for the slider, one level each `RAMP_AUTO_STEP_MS` for light, schedule and reload. `RAMP_AUTO_MS=0` is a jump. |
 | Learning | `tsx-sensors` learns. An offset that stays the same for 8 s becomes a point of the curve. The offset returns to 0. Up to 12 points stay in `/data/tsx/brightness-learn.json`. Remove them with `tsx-panelctl send brightness-learn-reset` or the setup page button. `BRIGHTNESS_LEARN=off` turns learning off. |
 | Overlay | `tsx-overlay` (`kiosk/src/tsx-overlay.c` of tsx-linux-common) is a `wlr-layer-shell` client that sway starts with the kiosk. It draws with cairo, stays resident (a few MB) and has no wakeups while hidden. It takes no keyboard focus, so the on-screen keyboard keeps working. Touches outside it reach the page. `tsx-idled` shows it on the five-finger tap through the FIFO `/run/tsx/overlay.ctl` (group `kiosk`). From a shell: `tsx-keypad overlay full\|slider\|hide\|toggle`. It runs as `kiosk` and acts only through `tsx-panelctl`. |
 | cage | There is no overlay, so the five-finger tap does nothing. |
@@ -976,7 +977,7 @@ in `docs/sensors.md` of tsx-linux-common. The board gives these parts:
 | `ALS_PERIOD_S` | 0.8 s, the update period of the sensor. The service reads at most every 0.88 s (1.1 times the integration time). |
 | Hold times | The light must stay brighter for `AUTO_BRIGHTEN_S` (1.5 s) or darker for `AUTO_DARKEN_S` (5 s). A flash or shadow shorter than that changes nothing. |
 | Bands | The change must pass a band in log10(1 + lux): `AUTO_BRIGHTEN_BAND` (0.06) and `AUTO_DARKEN_BAND` (0.10). |
-| Ramp | `tsx-idled` ramps to a new level at once (`ALS_WATCH=1`) within `RAMP_AUTO_MS`. |
+| Ramp | `tsx-idled` ramps to a new level at once (`ALS_WATCH=1`), one level each 60 ms (`RAMP_AUTO_STEP_MS`). |
 
 Up to board package 0.3.15, a shell daemon `tsx-als` did this job. The new service does not use the
 settings `ALS_NIGHT_CAP` and `ALS_BL_COMP` (both had the default 0) and `ALS_REVERSE_S`, `ALS_RAMP_MS`,

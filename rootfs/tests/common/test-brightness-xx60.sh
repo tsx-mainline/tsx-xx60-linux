@@ -22,6 +22,7 @@ eq "$(sed -n 's/^BACKLIGHT_MIN=//p' "$XX60_PANEL_BOARD")" 1 "panel-board.conf: B
 eq "$(sed -n 's/^BRIGHTNESS_DAY=//p' "$XX60_PANEL_BOARD")" 17 "panel-board.conf: BRIGHTNESS_DAY 17"
 
 eq "$(sed -n 's/^ALS_WATCH=//p' "$XX60_PANEL_BOARD")" 1 "panel-board.conf: ALS_WATCH 1"
+eq "$(sed -n 's/^RAMP_AUTO_STEP_MS=//p' "$XX60_PANEL_BOARD")" 60 "panel-board.conf: RAMP_AUTO_STEP_MS 60"
 eq "$(sh -c '. "$1"; echo "$TSX_CONFIG_RELOAD"' sh "$TSX_BOARD_CONF")" tsx-sensors "board.sh: tsx-config reloads tsx-sensors"
 
 BIN=${TSX_SENSORS_BIN:-} why=
