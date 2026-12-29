@@ -575,6 +575,9 @@ crash-loops its GPU process and composites in software. No command-line flag cha
 The ES2 patch (`rootfs/src/chromium-es2/`) is a 2-byte binary patch. It replaces one conditional
 branch (`beq`) with two NOP bytes, so the fallback from ES 3.0 to ES 2.0 always runs.
 
+The same tool applies a second patch, which stops a crash of the page during live video (see
+`rootfs/src/chromium-es2/README.md`, "Live video crash").
+
 - The patch tool (`patch-chromium.py` and `sigs.json`) patches only a binary whose whole-file
   sha256 is a pinned value. It re-checks the bytes around the site before it writes and the sha256
   of the patched file after. It leaves an unknown Chromium build untouched and says so in the build

@@ -19,17 +19,23 @@ The source is
   ... fallback 3.1 -> 3.0 -> 2.0 ...
 
 This tool replaces the "branch if allow_es_version_fallback == 0" with NOPs, so
-the fallback path always runs. Nothing else changes.
+the fallback path always runs.
+
+A sigs.json entry can list more places to patch in "extra_sites". The known build
+has one: a NEON load with a 16-byte alignment qualifier reads a table that is only
+4-byte aligned. The CPU faults, and the renderer dies when a page plays live video
+(issue #2). The patch clears the qualifier, so the load accepts any address.
 
 Usage:
   patch-chromium.py [--sidecar F] [--dry-run] BINARY   patch (known builds only)
   patch-chromium.py --check  BINARY                    0 patched, 1 patchable, 2 unknown
+                                                        (0 also with the ES2 patch alone)
   patch-chromium.py --revert [--sidecar F] BINARY      restore the original bytes
   patch-chromium.py --derive BINARY [--add]            find the site in a NEW build
                                                         (host only, needs numpy)
 
 Safety: a build is patched only when the sha256 of the whole file is listed in
-sigs.json (next to this script) AND the bytes around the site match the
+sigs.json (next to this script) AND the bytes around every site match the
 recorded instruction signature. After patching, the sha256 must equal the
 recorded patched hash. Anything else: exit 2, file untouched.
 """
@@ -85,13 +91,32 @@ def site_state(path, e):
     return None
 
 
+def sites(e):
+    """The ES2 site (the entry itself) and the extra sites of the build."""
+    return [e] + e.get("extra_sites", [])
+
+
+def sites_match(path, e, state):
+    """True if every site has the bytes that the state of the whole file implies."""
+    want = {"orig": ("orig", "orig"), "es2": ("patched", "orig"), "patched": ("patched", "patched")}[state]
+    return all(site_state(path, s) == want[i > 0] for i, s in enumerate(sites(e)))
+
+
+def write_sites(path, e, field):
+    for s in sites(e):
+        write_at(path, int(s["offset"], 16), bytes.fromhex(s[field]))
+
+
 def identify(path, sigs, digest=None):
+    """State: orig | patched | es2 (the ES2 patch without the extra sites)."""
     digest = digest or sha256(path)
     for key, e in sigs.items():
         if digest == e["sha256_orig"]:
             return key, e, "orig", digest
         if digest == e.get("sha256_patched"):
             return key, e, "patched", digest
+        if digest == e.get("sha256_es2_only"):
+            return key, e, "es2", digest
     return None, None, None, digest
 
 
@@ -100,6 +125,8 @@ def sidecar_text(e, key, path):
     rows = [("BINARY", path), ("BUILD", key), ("PACKAGE", e.get("package", "")),
             ("OFFSET", e["offset"]), ("VADDR", e.get("vaddr", "")),
             ("ORIG", e["orig"]), ("PATCHED", e["patched"]), ("CONTEXT", e["context_before"]),
+            ("EXTRA_SITES", " ".join(":".join((s["offset"], s["context_before"], s["orig"], s["patched"]))
+                                     for s in e.get("extra_sites", []))),
             ("SHA256_ORIG", e["sha256_orig"]), ("SHA256_PATCHED", e["sha256_patched"]),
             ("DATE", time.strftime("%Y-%m-%dT%H:%M:%S%z"))]
     return "# written by patch-chromium.py : Chromium ES3->ES2 fallback patch\n" + \
@@ -112,23 +139,25 @@ def cmd_patch(a, sigs):
         print(f"patch-chromium: UNKNOWN build (sha256 {digest}). Not patched. "
               f"Derive the site on the host: patch-chromium.py --derive {a.binary} --add", file=sys.stderr)
         return 2
-    if site_state(a.binary, e) != state:
+    if not sites_match(a.binary, e, state):
         print("patch-chromium: sha256 known but the site bytes do not match. Not patched", file=sys.stderr)
         return 2
     if state == "patched":
         print(f"patch-chromium: already patched ({key})")
     else:
         if a.dry_run:
-            print(f"patch-chromium: would patch {a.binary} at {e['offset']}: {e['orig']} -> {e['patched']} ({key})")
+            for s in sites(e):
+                print(f"patch-chromium: would patch {a.binary} at {s['offset']}: {s['orig']} -> {s['patched']} ({key})")
             return 0
-        write_at(a.binary, int(e["offset"], 16), bytes.fromhex(e["patched"]))
+        write_sites(a.binary, e, "patched")
         new = sha256(a.binary)
         if new != e["sha256_patched"]:
-            write_at(a.binary, int(e["offset"], 16), bytes.fromhex(e["orig"]))
+            write_sites(a.binary, e, "orig")
             print(f"patch-chromium: patched sha256 {new} != expected. Reverted", file=sys.stderr)
             return 2
-        print(f"patch-chromium: patched {a.binary} at {e['offset']} ({e['orig']} -> {e['patched']}), "
-              f"sha256 {e['sha256_orig'][:12]}.. -> {new[:12]}.. ({key})")
+        done = ", ".join(f"{s['offset']} ({s['orig']} -> {s['patched']})" for s in sites(e))
+        print(f"patch-chromium: patched {a.binary} at {done}, "
+              f"sha256 {digest[:12]}.. -> {new[:12]}.. ({key})")
     sc = a.sidecar or a.binary + ".es2-patch"
     if not a.dry_run:
         os.makedirs(os.path.dirname(os.path.abspath(sc)), exist_ok=True)
@@ -143,12 +172,13 @@ def cmd_check(a, sigs):
     if e is None:
         print(f"unknown build, sha256 {digest}")
         return 2
-    if site_state(a.binary, e) != state:
+    if not sites_match(a.binary, e, state):
         print(f"{key}: sha256 {state} but site bytes differ (?)")
         return 2
-    print(f"{key}: {'PATCHED (ES2 fallback enabled)' if state == 'patched' else 'unpatched, patchable'}"
-          f" sha256 {digest}")
-    return 0 if state == "patched" else 1
+    text = {"patched": "PATCHED (ES2 fallback enabled)", "orig": "unpatched, patchable",
+            "es2": "PATCHED (ES2 fallback enabled), without the extra sites"}[state]
+    print(f"{key}: {text} sha256 {digest}")
+    return 1 if state == "orig" else 0
 
 
 def cmd_revert(a, sigs):
@@ -157,11 +187,11 @@ def cmd_revert(a, sigs):
         print(f"patch-chromium: unknown build (sha256 {digest}). Refusing. Reinstall the package "
               "instead: apk fix chromium", file=sys.stderr)
         return 2
-    if state == "patched":
-        if site_state(a.binary, e) != "patched":
+    if state != "orig":
+        if not sites_match(a.binary, e, state):
             print("patch-chromium: site bytes differ. Refusing", file=sys.stderr)
             return 2
-        write_at(a.binary, int(e["offset"], 16), bytes.fromhex(e["orig"]))
+        write_sites(a.binary, e, "orig")
         if sha256(a.binary) != e["sha256_orig"]:
             print("patch-chromium: sha256 after revert does not match the original!", file=sys.stderr)
             return 2
@@ -318,6 +348,7 @@ def cmd_derive(a, sigs):
              "offset": hex(c["offset"]), "vaddr": hex(c["vaddr"]), "kind": c["kind"],
              "target": hex(c["target"]), "context_before": ctx, "orig": c["orig"], "patched": nop}
     print(json.dumps({key: entry}, indent=2))
+    print("derive: this finds the ES2 site only. Look for the extra sites by hand (README.md)")
     if a.add:
         sigs[key] = entry
         with open(SIGS, "w") as f:

@@ -102,6 +102,8 @@ jobs:
         run: rootfs/tests/test-apk-pins.sh
       - name: rootfs/tests/test-armv7-retry.sh - the decision of the workflow armv7-retry.yml (made-up job lists)
         run: sh rootfs/tests/test-armv7-retry.sh
+      - name: rootfs/tests/test-chromium-es2.sh - the Chromium patch tools (made-up binary)
+        run: sh rootfs/tests/test-chromium-es2.sh
       - name: rootfs/tests/test-mkrootfs.sh - the wiring of the image build (apk tree, root password, files, users)
         run: sh rootfs/tests/test-mkrootfs.sh
       - name: tools/build/tests/test-default-dirs.sh - the default folders of kbuild.sh have the family name
