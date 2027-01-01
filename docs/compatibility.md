@@ -21,7 +21,7 @@ U-Boot selects the board from the `aml_dt` env value that the factory sets. The 
 | TSW-1060, TSS-10 | 10" | `yushan_one_10inch` | 0 | Tested | The TSW and TSS models have the same hardware. |
 | TSW-1060-NC | 10" | `yushan_one_10inch` | 1 | Expected | The same board as the TSW-1060. The NC handling is tested on the TSW-760-NC. |
 | TSW-760-NC | 7" | `yushan_one_7inch` | 1 | Tested | |
-| TSW-760 | 7" | `yushan_one_7inch` | 0 | Expected | The same board as the TSW-760-NC, with a microphone, a camera and a Bluetooth module. These parts are tested on the TSW-1060. The camera is not tested on a 7-inch panel. |
+| TSW-760 | 7" | `yushan_one_7inch` | 0 | Tested | A user runs the system on this model (issue #2). The same board as the TSW-760-NC, with a microphone, a camera and a Bluetooth module. These parts are tested on the TSW-1060. Nobody has reported a test of them on a 7-inch panel. |
 | Earlier 10" board | 10" | `yushan_one_old10inch` | 0 or 1 | Gap | See "Earlier boards". |
 | Earlier 7" board | 7" | `yushan_one_old7inch` | 0 or 1 | Gap | See "Earlier boards". |
 | TSW-560 | 5" | `yushan_one_5inch`, `yushan_one_old5inch` | 0 or 1 | Not supported | A 540x960 MIPI-DSI display. Mainline has no DSI host driver for the Meson8m2. |
@@ -33,7 +33,7 @@ Each panel size has touch glass from one of two vendors. The LCD is the same. Th
 | Glass | Status | Notes |
 |---|---|---|
 | EDT | Tested | FocalTech chip ID 0x65. The `edt-ft5x06` driver. |
-| Truly | Expected | The same touch driver in the vendor kernel. Nobody has checked the chip ID with `edt-ft5x06` or the touch key zones. |
+| Truly | Tested | A user reports that the touch screen and the five front keys work on a TSW-760, with short and long presses (issue #2). The same touch driver in the vendor kernel. Nobody has reported the chip ID or a test on a 10-inch panel. |
 
 The backlight limits are different for the two glasses. The system limit `BACKLIGHT_MAX=23` is at or below the vendor limit for both glasses on the current boards.
 
