@@ -49,8 +49,11 @@ ADMIN_PASSWORD="<admin-password>"
 #RELEASE_URL="https://github.com/tsx-mainline/tsx-xx60-linux/releases/download"
 #STAGE_WAIT="2400"
 #SSH_CIPHERS="chacha20-poly1305@openssh.com,aes128-gcm@openssh.com,aes128-ctr,aes256-ctr"
-#COMMON="/path/to/tsx-linux-common"
 #SSHSHELL="/path/to/sshShell.sh"
+
+# Take tsx-config from this checkout of tsx-linux-common. Without it, the
+# installer downloads that one file.
+#COMMON="/path/to/tsx-linux-common"
 
 # tsx-restore-factory only: the Crestron firmware package.
 #PUF="/path/to/tsw-xx60_3.002.1061.001.puf"

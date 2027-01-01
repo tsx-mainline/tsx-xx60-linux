@@ -52,6 +52,8 @@ Read [docs/recovery.md](docs/recovery.md) when an install fails or when you want
 
 The installer tools run on a Linux machine with `bash` 4.1 or newer. They do not run on macOS. Each tool checks the host before it contacts the panel, names every missing command in one message, and exits with code 3. To test the host first, add `--check-requirements` to the command.
 
+On the first run, `tsx-install-mainline` and `tsx-make-stick` download one script (`tsx-config`) from GitHub. This needs internet access and `curl` or `wget`.
+
 | Mode | Tools in addition to the standard tools (`coreutils`, `findutils`, `grep`, `sed`, `awk`) |
 |---|---|
 | Install from stock Android | `ssh`, `sshpass`, `tar`, `ip`, `curl`, `python3`, `gzip` |

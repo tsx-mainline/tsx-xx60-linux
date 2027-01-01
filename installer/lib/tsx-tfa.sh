@@ -1,6 +1,6 @@
 # tsx-tfa.sh: find the TFA9890 speaker DSP files (.cnt containers) on the
 # panel itself. Then an install does not have to download the 357 MB Crestron
-# firmware package (docs/install.md "TFA9890 speaker DSP tuning").
+# firmware package (docs/install.md "Speaker DSP files (TFA9890)").
 # These files source it:
 #   - installer/steps/tsx-rescue-install (the `tfa` command, in the rescue:
 #     busybox ash, RAM root). It runs BEFORE anything is written to the eMMC.

@@ -2,7 +2,7 @@
 # eMMC migration. It moves a unit that boots the mainline kiosk from the SD
 # card (the card stage: root p2, /data p4, p1 = tsxboot.img + rescue) to the
 # eMMC boot. Unit B was first done this way (installer/emmc migration, see
-# docs/install.md "The eMMC layout (end state)"). This is an internal step of tsx-install-mainline.
+# docs/install.md "Layouts"). This is an internal step of tsx-install-mainline.
 # Calling it directly is an expert and debug path.
 #   1 inputs: emmc/out/tsxboot-emmc.img (+ .sha256), emmc/migrate-to-emmc.sh,
 #     emmc/tsx-update-boot. The panel answers mainline ssh with root = mmcblk0p2

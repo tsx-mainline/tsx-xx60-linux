@@ -220,7 +220,7 @@ admin_console; admin_stop
 if rootsh_ok; then log "== done: rootsh now answers uid=0 (account was the only thing missing)"; exit 0; fi
 
 [ "$UART_MODE" = yes ] || die "root over ssh needs the patched sshShell.sh installed already (see docs/install.md). network-only mode cannot install it. Re-run with --uart yes, or install it by hand once."
-[ -n "$SSHSHELL" ] && [ -f "$SSHSHELL" ] || die "rootsh is not root and --sshshell FILE was not given: supply your patched sshShell.sh (docs/install.md 'TSX Android root over SSH')"
+[ -n "$SSHSHELL" ] && [ -f "$SSHSHELL" ] || die "rootsh is not root and --sshshell FILE was not given: supply your patched sshShell.sh (docs/install.md 'Root over the Crestron sshd')"
 log "  installing $SSHSHELL from the UART"
 OUTDIR=$(cd "$(dirname "$SSHSHELL")" && pwd)
 ( cd "$OUTDIR" && nohup python3 -m http.server "$PORT" --bind 0.0.0.0 >/dev/null 2>&1 & echo $! > "$OUTDIR/.tsx-ensure-root-http.pid" )

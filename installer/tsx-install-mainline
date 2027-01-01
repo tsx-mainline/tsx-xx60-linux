@@ -32,8 +32,8 @@
 #   4. Wait for the ssh of the mainline kiosk. Verify that root is eMMC p8.
 #      Print a summary.
 #
-# REINSTALL / UPDATE (docs/install.md "Reinstalling or updating a mainline
-# panel"): if PANEL_IP already answers as the mainline kiosk (root on eMMC
+# REINSTALL / UPDATE (docs/install.md "Reinstall or update a panel that
+# runs mainline"): if PANEL_IP already answers as the mainline kiosk (root on eMMC
 # p8), steps 1-2 run on the kiosk instead of Android. This needs no Crestron
 # account and no rootsh. The script copies rescue.img over the ssh of the
 # kiosk. Then lib/tsx-arm-from-mainline.sh (shared with tsx-restore-factory)
@@ -140,7 +140,7 @@
 #   rescue.img (+.sha256)          the v2 rescue image (golden slot / one-shot target)
 #   <flavor>/manifest,root.img,boot.img,SHA256SUMS   per kernel flavor (lts, stable)
 #
-# TFA9890 DSP FILES (docs/install.md "TFA9890 speaker DSP tuning"), step 3,
+# TFA9890 DSP FILES (docs/install.md "Speaker DSP files (TFA9890)"), step 3,
 # --tfa-source (default auto): the rescue first looks for the files on the
 # panel itself. This search is read-only and runs before the rescue writes
 # anything (installer/lib/tsx-tfa.sh). It checks the current mainline root (a

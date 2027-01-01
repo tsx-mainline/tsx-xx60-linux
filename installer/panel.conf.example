@@ -8,11 +8,12 @@
 # skips the interactive prompts of the installer entirely.
 #
 # This is the same file format that tsx-config reads and writes on the panel
-# (KEY="value", one setting per line, '#' comments). Edit it by hand, or build
-# it with, for example:
-#   TSX_CONF=./my-panel.conf tsx-config set KIOSK_URL https://ha.example.org
+# (KEY="value", one setting per line, '#' comments). Edit it by hand. The
+# installer checks only that a --config file has a root login. To check a value,
+# run this on a panel that runs mainline (exit code 0 = valid):
+#   tsx-config validate KIOSK_URL https://ha.example.org
 # Never source this file with `.`. Only the own parser of tsx-config (get, set,
-# show, apply) reads it, on the host or on the panel.
+# show, apply) reads it, in the installer and on the panel.
 
 # The name in Home Assistant and ESPHome, the sendspin player list and the voice
 # satellite. It also becomes the hostname of the panel. Default: <model>-<last 6

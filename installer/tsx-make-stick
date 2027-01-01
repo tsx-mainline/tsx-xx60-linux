@@ -25,7 +25,7 @@
 # The stick stays read-only on the panel, so one stick installs many panels.
 # Each panel installs a stick stage only once (p1:tsxstick.done).
 #
-# PANEL CONFIGURATION: --config FILE (tsx-config checks it), or the prompts of
+# PANEL CONFIGURATION: --config FILE, or the prompts of
 # tsx-install-mainline. One panel.conf for every panel of the stick: leave
 # PANEL_NAME blank and each panel takes <model>-<MAC>. The stick needs a root
 # password hash or an SSH key in it. --no-config makes a stick without

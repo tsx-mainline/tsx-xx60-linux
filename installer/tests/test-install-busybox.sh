@@ -1,7 +1,7 @@
 #!/bin/bash
 # Host test: the host side of the installer with busybox tools. The installer
-# runs on any Linux machine with bash and the tools of docs/install.md "Host
-# requirements". On some machines (Alpine, a mainline panel) tar, find,
+# runs on any Linux machine with bash and the tools of docs/install.md "Requirements
+# on the host". On some machines (Alpine, a mainline panel) tar, find,
 # sha256sum, du, stat and gzip are the busybox applets, not the GNU tools.
 # This test puts busybox versions of them first in PATH and runs the push
 # and stage tests again:

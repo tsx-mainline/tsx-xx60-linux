@@ -4,8 +4,8 @@
 # rootfs/vendor-fetch.sh ON THIS MACHINE. Then copy them onto a panel that
 # already runs mainline, to /usr/local/share/tsx/tfa9890/<variant>/stereo.cnt
 # (the path that tsx-tfa-dsp and tfa_dsp.py expect). tsx-install-mainline
-# normally takes these files from the panel itself (docs/install.md "TFA9890
-# speaker DSP tuning"). Use this script for a panel that was installed without
+# normally takes these files from the panel itself (docs/install.md "Speaker
+# DSP files (TFA9890)"). Use this script for a panel that was installed without
 # them. The speakers still work, just without the vendor EQ and volume-step
 # presets.
 #   steps/tsx-deploy-tfa.sh PANEL_IP [--dry-run] [--mainline-password PW]

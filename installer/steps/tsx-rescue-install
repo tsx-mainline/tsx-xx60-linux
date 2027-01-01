@@ -35,8 +35,8 @@
 # tfa (read-only, before run): look for the TFA9890 DSP files on the panel
 # itself. First the current mainline root on eMMC p8 (a reinstall), then the
 # stock Android boot image on eMMC p7. Validate the files and put the result
-# in BUNDLE_DIR/tfa-panel/ (installer/lib/tsx-tfa.sh, docs/install.md "TFA9890
-# speaker DSP tuning"). If the host takes the files, it moves them to
+# in BUNDLE_DIR/tfa-panel/ (installer/lib/tsx-tfa.sh, docs/install.md "Speaker
+# DSP files (TFA9890)"). If the host takes the files, it moves them to
 # BUNDLE_DIR/tfa/. The files stay on the panel.
 #
 # psr (read-only, before run): look for the CSR8811 Bluetooth PSR file on the
@@ -57,8 +57,8 @@
 # stays on the panel and never goes into the root image. A reinstall that keeps
 # tsxdata keeps the copy. A missing file is not an error.
 #
-# --keep-data (a mainline -> mainline reinstall, docs/install.md "Reinstalling
-# or updating a mainline panel"): if the card is already folded and p4 is a
+# --keep-data (a mainline -> mainline reinstall, docs/install.md "Reinstall
+# or update a panel that runs mainline"): if the card is already folded and p4 is a
 # clean tsxdata ext4 (tsx_tsxdata_keepable), keep p4 as it is, with no mkfs.
 # The browser profile and login, logs, panel.conf and sendspin state survive.
 # Without --keep-data (the Android -> mainline path, or --wipe-data on the

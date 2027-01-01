@@ -232,7 +232,8 @@ installer/tsx-make-stick --check-requirements
 - `bash` 4.1 or newer, with `/dev/tcp`. Every Linux distribution has it.
 - The standard tools `awk`, `basename`, `cat`, `chmod`, `cp`, `cut`, `date`, `dirname`, `du`, `find`, `grep`, `head`, `install`, `ln`, `ls`, `mkdir`, `mktemp`, `mv`, `rm`, `sed`, `seq`, `sha256sum`, `sleep`, `sort`, `stat`, `tail`, `tee`, `timeout`, `tr`, `uname`, `wc` and `xargs`. The busybox versions also work.
 - A checkout of this repository.
-- `curl` or `wget`, and internet access on the first run. The installer downloads one script, `tsx-config` (see "Panel configuration").
+
+**`tsx-install-mainline` and `tsx-make-stick`:** `curl` or `wget`, and internet access on the first run. These two tools download one script, `tsx-config` (see "Panel configuration"). With `--common DIR`, they download nothing for this step.
 
 **What each mode needs in addition:**
 
@@ -246,7 +247,7 @@ installer/tsx-make-stick --check-requirements
 | The prompts for `panel.conf` | To save a root password: `openssl`, or `mkpasswd`, or `python3` with the module `crypt`. Also `base64` for the ESPHome key. |
 | `tsx-restore-factory` | `sshpass`, `ssh`, `tar`, `ip`, `curl`, `python3`. |
 | `tsx-restore-factory` without `--bundle` | Also `unzip`, `mke2fs`, `e2fsck`, `cmp`, `diff`, `dd`, `gzip`, `truncate`, `cksum`. Also `debugfs` for the `rootsh` patch (not with `--stock-sshshell`). |
-| `tsx-make-stick` | `gzip`, `python3`. No `ssh` and no network. |
+| `tsx-make-stick` | `gzip`, `python3`. No `ssh` and no connection to a panel. |
 
 The optional tools make a path faster: `fping` or `ping` for the search of the rescue by MAC address, and `pigz` for the compression of `root.img`.
 
@@ -276,12 +277,12 @@ installer/tsx-install-mainline <panel-ip> --payload DIR --kernel lts|stable [opt
 | `--kernel lts\|stable` | none | Required. The kernel flavor to install. |
 | `--uart auto\|yes\|no` | `auto` | The control channel of stage 1. `auto` uses the serial console only if a serial logger seems to run. `yes` forces it. `no` uses the network only. Stages 2 to 5 always use the network. |
 | `--kiosk-url URL` | none | The dashboard URL. |
-| `--config FILE` | none | Use `FILE` as `panel.conf`, with no prompts. `tsx-config` validates it, so a mistyped key or bad value is rejected before the panel changes. |
+| `--config FILE` | none | Use `FILE` as `panel.conf`, with no prompts. The installer checks only that the file has a root password hash or an SSH key. It does not check the other keys and values, so a mistyped key has no effect on the panel and gives no error here. |
 | `--yes` | off | Skip the prompts and the `INSTALL` confirmations. With no `--config`, write no `panel.conf` and apply only `--kiosk-url`. |
 | `--wipe-data` | off | Format `tsxdata` on a reinstall. |
 | `--dry-run` | off | Print the step list and the path. Never prompts. Changes nothing except a local route lookup. |
 | `--sshshell FILE` | none | Your own `sshShell.sh` for the root shell over SSH. |
-| `--results FILE` | none | Write a timestamped log of every step. |
+| `--results FILE` | `installer/results/tsx-install-mainline-<date>.txt` | Where to write the timestamped log of every step. |
 | `--tfa-source auto\|panel\|puf\|none` | `auto` | Where to get the speaker DSP files. |
 | `--psr-source auto\|panel\|puf\|none` | `auto` | Where to get the Bluetooth PSR file. |
 | `--fetch TAG` | none | A mainline panel downloads the release `TAG` itself (see "Download the release on the panel"). Needs no `--payload`. `TAG` can also be the full download URL of a release. |
@@ -342,7 +343,7 @@ The install config file is not `panel.conf`. The installer puts `panel.conf` ont
 
 ### Panel configuration
 
-The installer builds `/data/tsx/panel.conf` after it arms the rescue and before it looks for the rescue. The file holds the panel name, the Home Assistant URL and login, the time zone, voice, MQTT, a root password hash and an SSH key. See [rootfs.md](rootfs.md) "Panel configuration" and `installer/panel.conf.example`. The installer builds and checks the file with `tsx-config`, the same script that the panel uses. It downloads this one file from tsx-linux-common, at the tag in `COMMON_REF`, and keeps it in `installer/out` for the next run. You do not need a checkout of tsx-linux-common. For an install without internet or a test of your own changes, name a checkout with `--common DIR` (or `TSX_COMMON`). You can answer in three ways:
+The installer asks for the panel configuration before it changes the panel. The rescue writes the result to `/data/tsx/panel.conf` during the install. The file holds the panel name, the Home Assistant URL and login, the time zone, voice, MQTT, a root password hash and an SSH key. See [rootfs.md](rootfs.md) "Panel configuration" and `installer/panel.conf.example`. The installer checks each answer to a prompt with `tsx-config`, the same script that the panel uses. It downloads this one file from tsx-linux-common, at the tag in `COMMON_REF`, and keeps it in `installer/out` for the next run. You do not need a checkout of tsx-linux-common. For an install without internet or a test of your own changes, name a checkout with `--common DIR` (or `TSX_COMMON`). You can answer in three ways:
 
 | Mode | Behavior |
 |---|---|

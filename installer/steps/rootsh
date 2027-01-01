@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Host: run a command as root on a stock-Android xx60 through the Crestron
-# sshd. This needs the patched /system/bin/sshShell.sh (out/sshShell.sh: a
-# "rootsh" command drops into /system/bin/bash -l). The sshd wants a tty, so it
+# sshd. This needs the rootsh method in /system/bin/sshShell.sh of the panel: a
+# "rootsh" command starts /system/bin/bash -l. A panel as Crestron ships it does
+# not have it (docs/install.md "Root over the Crestron sshd"). The sshd wants a tty, so it
 # echoes the input. The script strips the echo line and the CRs. It prints the
 # exit status of the remote command on the last line as "rc=N" and returns it.
 # The script sends two "exit" lines. Some patched sshShell.sh variants (e.g. the
