@@ -7,9 +7,8 @@
 #                  [--config FILE | --no-config] [--kiosk-url URL] [--yes]
 #                  [--tfa-source auto|panel|puf|none] [--psr-source auto|panel|puf|none]
 #                  [--common DIR] [--check-requirements]
-# --common DIR (or TSX_COMMON, the option wins): the tsx-linux-common checkout
-# for tsx-config. The default is the folder tsx-linux-common next to this
-# repository.
+# --common DIR (or TSX_COMMON, the option wins): take tsx-config from this
+# checkout of tsx-linux-common. Without it, the script downloads that one file.
 #
 # The folder holds:
 #   jabil.txt         three lines for the stock stick boot of U-Boot

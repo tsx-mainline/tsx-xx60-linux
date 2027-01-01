@@ -26,22 +26,43 @@
 # already has it.
 set -u
 
+# _tcp_fetch_tsx_config TOP FILE: get the one file tsx-config of
+# tsx-linux-common, at the tag in COMMON_REF, and write it to FILE. The function
+# keeps a copy in installer/out, so only the first run with a tag downloads it.
+_tcp_fetch_tsx_config() {
+	local top=$1 file=$2 ref url cache
+	ref=$(grep -v -e '^#' -e '^$' "$top/COMMON_REF" 2>/dev/null)
+	[ -n "$ref" ] || { echo "no file COMMON_REF in $top. Run the installer from a full checkout of tsx-xx60-linux." >&2; return 2; }
+	cache=$top/installer/out/tsx-config-$ref
+	if [ -s "$cache" ]; then cp "$cache" "$file"; return; fi
+	url=https://raw.githubusercontent.com/tsx-mainline/tsx-linux-common/$ref/base/usr/local/sbin/tsx-config
+	echo "== downloading tsx-config $ref (one time, it checks the panel settings)" >&2
+	if command -v curl >/dev/null 2>&1; then curl -fsSL --connect-timeout 15 -m 60 -o "$file" "$url"
+	else wget -q -T 60 -O "$file" "$url"; fi || {
+		echo "could not download $url" >&2
+		echo "Connect this computer to the internet and run the installer again. Without internet, give a checkout of tsx-linux-common with --common DIR." >&2
+		return 2
+	}
+	# A login page of a network answers with HTML and no error.
+	case "$(head -n 1 "$file")" in '#!/bin/sh'*) ;; *) echo "$url did not return the script (a login page of the network?)" >&2; return 2;; esac
+	# The copy is only for the next run, so a read-only checkout is no error.
+	{ mkdir -p "$top/installer/out" && cp "$file" "$cache.$$" && mv "$cache.$$" "$cache"; } 2>/dev/null || true
+}
+
 # tsx_config_stage: set TSX_CONFIG_BIN to a tsx-config that finds the xx60 board
 # file and its config.d plugins next to itself (the way the script runs from a
-# checkout on a host). The script comes from the checkout of tsx-linux-common
-# that TSX_COMMON names. The default is the folder tsx-linux-common next to
-# this repository. The function copies the three parts into a temporary
-# folder with the layout of the panel. The caller removes the folder
-# $TSX_CONFIG_STAGE at the end. A caller that sets TSX_CONFIG_BIN keeps it.
+# checkout on a host). The script is a download (_tcp_fetch_tsx_config), or it
+# comes from the checkout of tsx-linux-common that TSX_COMMON names. The
+# function puts the three parts into a temporary folder with the layout of the
+# panel. The caller removes the folder $TSX_CONFIG_STAGE at the end. A caller
+# that sets TSX_CONFIG_BIN keeps it.
 tsx_config_stage() {
 	[ -z "${TSX_CONFIG_BIN:-}" ] || return 0
-	local here top common
+	local here top
 	here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 	top=$(cd "$here/../.." && pwd -P)
-	common=${TSX_COMMON:-$top/../tsx-linux-common}
-	if [ ! -x "$common/base/usr/local/sbin/tsx-config" ]; then
-		echo "no tsx-linux-common checkout at $common" >&2
-		echo "Set TSX_COMMON to the top of a tsx-linux-common checkout." >&2
+	if [ -n "${TSX_COMMON:-}" ] && [ ! -x "$TSX_COMMON/base/usr/local/sbin/tsx-config" ]; then
+		echo "no tsx-linux-common checkout at $TSX_COMMON (--common or TSX_COMMON)" >&2
 		return 2
 	fi
 	if [ ! -f "$top/rootfs/overlay/usr/local/lib/tsx/board.sh" ]; then
@@ -51,7 +72,12 @@ tsx_config_stage() {
 	fi
 	TSX_CONFIG_STAGE=$(mktemp -d) || return 1
 	mkdir -p "$TSX_CONFIG_STAGE/usr/local/sbin" "$TSX_CONFIG_STAGE/usr/local/lib/tsx"
-	cp "$common/base/usr/local/sbin/tsx-config" "$TSX_CONFIG_STAGE/usr/local/sbin/"
+	if [ -n "${TSX_COMMON:-}" ]; then
+		cp "$TSX_COMMON/base/usr/local/sbin/tsx-config" "$TSX_CONFIG_STAGE/usr/local/sbin/"
+	elif ! _tcp_fetch_tsx_config "$top" "$TSX_CONFIG_STAGE/usr/local/sbin/tsx-config"; then
+		rm -rf "$TSX_CONFIG_STAGE"; TSX_CONFIG_STAGE=; return 2
+	fi
+	chmod 755 "$TSX_CONFIG_STAGE/usr/local/sbin/tsx-config"
 	cp "$top/rootfs/overlay/usr/local/lib/tsx/board.sh" "$TSX_CONFIG_STAGE/usr/local/lib/tsx/"
 	cp -r "$top/rootfs/overlay/usr/local/lib/tsx/config.d" "$TSX_CONFIG_STAGE/usr/local/lib/tsx/"
 	TSX_CONFIG_BIN=$TSX_CONFIG_STAGE/usr/local/sbin/tsx-config

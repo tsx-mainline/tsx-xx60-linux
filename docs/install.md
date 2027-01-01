@@ -231,7 +231,8 @@ installer/tsx-make-stick --check-requirements
 
 - `bash` 4.1 or newer, with `/dev/tcp`. Every Linux distribution has it.
 - The standard tools `awk`, `basename`, `cat`, `chmod`, `cp`, `cut`, `date`, `dirname`, `du`, `find`, `grep`, `head`, `install`, `ln`, `ls`, `mkdir`, `mktemp`, `mv`, `rm`, `sed`, `seq`, `sha256sum`, `sleep`, `sort`, `stat`, `tail`, `tee`, `timeout`, `tr`, `uname`, `wc` and `xargs`. The busybox versions also work.
-- A checkout of this repository, and a checkout of tsx-linux-common (see "Panel configuration").
+- A checkout of this repository.
+- `curl` or `wget`, and internet access on the first run. The installer downloads one script, `tsx-config` (see "Panel configuration").
 
 **What each mode needs in addition:**
 
@@ -288,7 +289,7 @@ installer/tsx-install-mainline <panel-ip> --payload DIR --kernel lts|stable [opt
 | `--release-url URL` | `https://github.com/tsx-mainline/tsx-xx60-linux/releases/download` | The URL of the releases for `--fetch TAG`. |
 | `--stage-wait SECONDS` | `2400` | The time that the installer waits for a staged install to finish. |
 | `--ssh-ciphers LIST` | `chacha20-poly1305@openssh.com` first | The ssh cipher list for the streams into the rescue (see "Network requirements"). |
-| `--common DIR` | `tsx-linux-common` next to this repository | The tsx-linux-common checkout (see "Panel configuration"). |
+| `--common DIR` | none | Take `tsx-config` from this checkout of tsx-linux-common and do not download it (see "Panel configuration"). |
 | `--check-requirements` | off | Check the host for the other options, print the result and exit. Exit code 0: the host is ready. Exit code 3: something is missing. Needs no panel address (see "Requirements on the host"). |
 
 ### Options and environment variables
@@ -341,7 +342,7 @@ The install config file is not `panel.conf`. The installer puts `panel.conf` ont
 
 ### Panel configuration
 
-The installer builds `/data/tsx/panel.conf` after it arms the rescue and before it looks for the rescue. The file holds the panel name, the Home Assistant URL and login, the time zone, voice, MQTT, a root password hash and an SSH key. See [rootfs.md](rootfs.md) "Panel configuration" and `installer/panel.conf.example`. The installer builds and checks the file with the `tsx-config` script of tsx-linux-common. Give the top of a checkout of that repository with `--common DIR` (or `TSX_COMMON`). The default is the folder `tsx-linux-common` next to this repository. The file `COMMON_REF` at the top of this repository holds the tag of tsx-linux-common that the installer tests run with. Use that tag: `git clone -b <tag> https://github.com/tsx-mainline/tsx-linux-common ../tsx-linux-common`. You can answer in three ways:
+The installer builds `/data/tsx/panel.conf` after it arms the rescue and before it looks for the rescue. The file holds the panel name, the Home Assistant URL and login, the time zone, voice, MQTT, a root password hash and an SSH key. See [rootfs.md](rootfs.md) "Panel configuration" and `installer/panel.conf.example`. The installer builds and checks the file with `tsx-config`, the same script that the panel uses. It downloads this one file from tsx-linux-common, at the tag in `COMMON_REF`, and keeps it in `installer/out` for the next run. You do not need a checkout of tsx-linux-common. For an install without internet or a test of your own changes, name a checkout with `--common DIR` (or `TSX_COMMON`). You can answer in three ways:
 
 | Mode | Behavior |
 |---|---|

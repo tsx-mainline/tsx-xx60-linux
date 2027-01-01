@@ -169,8 +169,8 @@
 # user and password (ADMIN_USER, ADMIN_PASSWORD). The script stops
 # before it logs in to the panel when one of them is missing.
 # The prompts and the checks of panel.conf use the tsx-config of tsx-linux-common.
-# --common DIR (or TSX_COMMON) is the top of a checkout. The default is the
-# folder tsx-linux-common next to this repository.
+# The installer downloads that one file, at the tag in COMMON_REF, and keeps it
+# in installer/out. --common DIR (or TSX_COMMON) uses a checkout instead.
 # Host tools: see "CHECK THE HOST" above and docs/install.md "Requirements on
 # the host". Without the .puf download, a panel that has no DSP files gets no
 # vendor speaker tuning.

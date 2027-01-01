@@ -8,7 +8,7 @@
 #   3. a PATH with every command: --check-requirements exits 0
 #   4. the list per mode: what each mode needs and what it does not need
 #   5. the parts that are not commands: bash version, python3 modules, a route,
-#      the tsx-linux-common checkout
+#      a --common folder that is not a checkout, a host with no curl and no wget
 #   6. --check-requirements is in the --help text of each tool
 #   7. no drift: every external command that the host scripts call is in the
 #      list of the check, and every command in the list is called somewhere.
@@ -171,9 +171,14 @@ run "$W/ipnone" "$RESTORE" --bundle /x --uart no --ws-ip 192.0.2.1 --check-requi
 printf '#!/bin/sh\necho "192.0.2.10 dev eth0 src 192.0.2.99"\n' > "$W/ipnone/ip"
 run "$W/ipnone" "$RESTORE" --bundle /x --uart no --check-requirements 192.0.2.10
 [ $RC = 0 ] && ok "a route with a source address passes" || bad "route ok: rc $RC: $OUT"
-# the tsx-linux-common checkout
+# the source of tsx-config: a download, or the checkout that TSX_COMMON names
 run "$W/p3" env -u TSX_CONFIG_BIN TSX_COMMON="$W/nocommon" "$INSTALL" --check-requirements
-[ $RC = 3 ] && case "$OUT" in *"no tsx-linux-common checkout at $W/nocommon"*) true;; *) false;; esac && ok "no tsx-linux-common checkout: named, exit 3" || bad "common: rc $RC: $OUT"
+[ $RC = 3 ] && case "$OUT" in *"no tsx-linux-common checkout at $W/nocommon"*) true;; *) false;; esac && ok "a wrong TSX_COMMON: named, exit 3" || bad "common: rc $RC: $OUT"
+run "$W/p3" env -u TSX_CONFIG_BIN -u TSX_COMMON "$INSTALL" --check-requirements
+[ $RC = 0 ] && ok "no tsx-linux-common checkout is needed" || bad "no checkout: rc $RC: $OUT"
+mkpath "$W/nodl" curl wget
+run "$W/nodl" env -u TSX_CONFIG_BIN -u TSX_COMMON "$STICK" --check-requirements
+[ $RC = 3 ] && case "$OUT" in *"download tsx-config"*|*"missing: curl"*) true;; *) false;; esac && ok "no curl and no wget: named, exit 3" || bad "no download tool: rc $RC: $OUT"
 # a host that is not Linux
 cp -a "$W/p3" "$W/unamex"; rm -f "$W/unamex/uname"; printf '#!/bin/sh\necho Darwin\n' > "$W/unamex/uname"; chmod +x "$W/unamex/uname"
 run "$W/unamex" "$STICK" --check-requirements

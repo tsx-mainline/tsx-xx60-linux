@@ -2,7 +2,7 @@
 # panel or writes a file (bash, sourced FIRST by the tool). It checks the
 # commands that the chosen mode of the tool needs, and the parts that are not
 # commands but still stop a run: the bash version, /dev/tcp in bash, the
-# modules of python3, a route to the panel, the tsx-linux-common checkout.
+# modules of python3, a route to the panel, the files for tsx-config.
 # It reports every problem in one message, with the package names for
 # Debian and Ubuntu (apt), Fedora (dnf), Arch (pacman) and Alpine (apk), and
 # then returns 3.
@@ -217,7 +217,13 @@ tsx_pf_collect() {
 
 	# not commands
 	tsx_pf_add need "bash:/dev/tcp" "bash with /dev/tcp (the probe of the ssh banner of the panel)"
-	case "$tool" in install|stick) [ -n "${TSX_CONFIG_BIN:-}" ] || tsx_pf_add need "common" "the tsx-linux-common checkout for tsx-config (--common DIR or TSX_COMMON)";; esac
+	case "$tool" in
+	install|stick)
+		if [ -z "${TSX_CONFIG_BIN:-}" ]; then
+			tsx_pf_add need "common" "the files for tsx-config"
+			[ -n "${TSX_COMMON:-}" ] || tsx_pf_add need "curl|wget" "download tsx-config, which checks the panel settings"
+		fi;;
+	esac
 }
 
 # tsx_pf_os: print the package manager of this host: apt, dnf, pacman, apk or
@@ -273,10 +279,11 @@ tsx_pf_check_item() {
 		case "$(bash -c 'exec 3<>/dev/tcp/127.0.0.1/9' 2>&1)" in *"No such file"*) PF_NOTE="this bash was built without /dev/tcp"; return 1;; esac
 		return 0;;
 	common)
-		local top=${TSX_PF_TOP:-.} common
-		common=${TSX_COMMON:-$top/../tsx-linux-common}
-		[ -x "$common/base/usr/local/sbin/tsx-config" ] && [ -f "$top/rootfs/overlay/usr/local/lib/tsx/board.sh" ] && return 0
-		PF_NOTE="no tsx-linux-common checkout at $common. Set TSX_COMMON (or --common DIR) to the top of a checkout. The installer also needs a full checkout of tsx-xx60-linux (rootfs/overlay)"; return 1;;
+		if [ -n "${TSX_COMMON:-}" ] && [ ! -x "$TSX_COMMON/base/usr/local/sbin/tsx-config" ]; then
+			PF_NOTE="no tsx-linux-common checkout at $TSX_COMMON (--common or TSX_COMMON)"; return 1
+		fi
+		[ -f "${TSX_PF_TOP:-.}/rootfs/overlay/usr/local/lib/tsx/board.sh" ] && return 0
+		PF_NOTE="no board files in rootfs/overlay. Run the installer from a full checkout of tsx-xx60-linux"; return 1;;
 	*"|"*)
 		local first=${item%%|*} rest=$item
 		while [ -n "$rest" ]; do

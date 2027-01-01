@@ -123,6 +123,8 @@ jobs:
         run: provision/tests/test-panel-provision-login.sh
       - name: installer/tests/test-mkpayload.sh
         run: installer/tests/test-mkpayload.sh
+      - name: installer/tests/test-install-config-fetch.sh - the download of tsx-config
+        run: installer/tests/test-install-config-fetch.sh
       - name: installer/tests/test-install-mainline-config.sh
         run: installer/tests/test-install-mainline-config.sh
       - name: installer/tests/test-install-mainline-dryrun.sh
