@@ -3,8 +3,11 @@ name: tests
 # The run of each Monday tests with the main branch of tsx-linux-common, so a
 # change there that breaks this board shows before the tag moves.
 on:
+  # A change of only .md files starts no run.
   push:
+    paths-ignore: ['**.md']
   pull_request:
+    paths-ignore: ['**.md']
   schedule:
     - cron: "23 5 * * 1"
 

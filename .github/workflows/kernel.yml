@@ -1,7 +1,10 @@
 name: kernel
 on:
+  # A change of only .md files starts no run.
   push:
+    paths-ignore: ['**.md']
   pull_request:
+    paths-ignore: ['**.md']
   workflow_dispatch:
 
 jobs:
